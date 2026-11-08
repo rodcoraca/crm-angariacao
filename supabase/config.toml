@@ -428,6 +428,11 @@ verify_jwt = false
 import_map = "./functions/provider-availability-check/deno.json"
 entrypoint = "./functions/provider-availability-check/index.ts"
 
+[functions.provider-availability-scheduler]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/provider-availability-scheduler/index.ts"
+
 [functions.change-user-password]
 enabled = true
 verify_jwt = true

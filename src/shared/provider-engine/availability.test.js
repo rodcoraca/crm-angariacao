@@ -328,7 +328,7 @@ describe("provider availability", () => {
       expect(result.listingIdentity).toBe("45143911");
     });
 
-    test("classifies the explicit inactive message as unavailable", async () => {
+    test("classifies a matching gone response URL as unavailable", async () => {
       const fetchImpl = jest.fn().mockResolvedValue({
         status: 200,
         ok: true,
@@ -339,14 +339,51 @@ describe("provider availability", () => {
       await expect(checkProviderListingAvailability({
         provider: "custojusto",
         externalId: "45143911",
-        url: goneUrl,
+        url: detailUrl,
         fetchImpl
       })).resolves.toEqual({
         status: AVAILABILITY_STATUS.UNAVAILABLE,
-        reason: "custojusto_explicit_unavailable_message"
+        reason: "custojusto_gone_parameter"
       });
     });
 
+    test("does not inactivate when the gone response has a different ID", async () => {
+      const fetchImpl = jest.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        url: "https://www.custojusto.pt/porto/imobiliario/apartamentos?gone=99999999",
+        text: async () => ""
+      });
+
+      await expect(checkProviderListingAvailability({
+        provider: "custojusto",
+        externalId: "45143911",
+        url: detailUrl,
+        fetchImpl
+      })).resolves.toEqual({
+        status: AVAILABILITY_STATUS.INCONCLUSIVE,
+        reason: "unexpected_response_url"
+      });
+    });
+
+    test("does not inactivate when the gone response comes from another domain", async () => {
+      const fetchImpl = jest.fn().mockResolvedValue({
+        status: 200,
+        ok: true,
+        url: "https://evil.test/porto/imobiliario/apartamentos?gone=45143911",
+        text: async () => ""
+      });
+
+      await expect(checkProviderListingAvailability({
+        provider: "custojusto",
+        externalId: "45143911",
+        url: detailUrl,
+        fetchImpl
+      })).resolves.toEqual({
+        status: AVAILABILITY_STATUS.INCONCLUSIVE,
+        reason: "invalid_response_url"
+      });
+    });
     test("does not classify a different external ID as unavailable", async () => {
       const fetchImpl = jest.fn();
 

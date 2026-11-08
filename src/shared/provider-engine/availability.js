@@ -179,6 +179,7 @@ function classifyCustoJustoAvailability(html, expectedExternalId, listingIdentit
     return inconclusive("ad_identity_mismatch");
   }
 
+
   const text = extractVisibleText(html);
 
   const unavailablePatterns = [
@@ -242,6 +243,19 @@ function validateResponseListingIdentity(provider, validatedUrl, responseUrl) {
     return { valid: false, reason: "invalid_response_url" };
   }
 
+  if (provider === "custojusto") {
+    const goneId = responseValidation.url.searchParams.get("gone");
+
+    if (
+      goneId &&
+      /^\d+$/.test(goneId) &&
+      responseValidation.url.origin === validatedUrl.url.origin &&
+      goneId === validatedUrl.listingIdentity
+    ) {
+      return { valid: true, gone: true };
+    }
+  }
+
   if (
     responseValidation.url.origin !== validatedUrl.url.origin ||
     responseValidation.url.pathname !== validatedUrl.url.pathname ||
@@ -250,7 +264,7 @@ function validateResponseListingIdentity(provider, validatedUrl, responseUrl) {
     return { valid: false, reason: "unexpected_response_url" };
   }
 
-  return { valid: true };
+  return { valid: true, gone: false };
 }
 
 function classifyHttpGone(provider, validatedUrl, responseUrl) {
@@ -381,6 +395,10 @@ export async function checkProviderListingAvailability({
 
     if (!responseValidation.valid) {
       return inconclusive(responseValidation.reason);
+    }
+
+    if (normalizedProvider === "custojusto" && responseValidation.gone) {
+      return unavailable("custojusto_gone_parameter");
     }
 
     const html = await response.text();
