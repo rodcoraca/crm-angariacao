@@ -71,6 +71,8 @@ Deno.serve(async (request: Request) => {
     const body = await request.json().catch(() => ({}));
     const authUserId = normalizeIdentifier(body?.authUserId);
     const password = String(body?.password || "");
+    const usuarioId = normalizeIdentifier(body?.usuarioId);
+    const empresaId = normalizeIdentifier(body?.empresaId);
 
     if (!authUserId) {
       return jsonResponse(400, {
@@ -93,6 +95,57 @@ Deno.serve(async (request: Request) => {
         success: false,
         error: "weak_password",
         message: `password deve ter no mínimo ${MIN_PASSWORD_LENGTH} caracteres.`
+      });
+    }
+
+    let profile = null;
+    if (usuarioId) {
+      const { data, error } = await adminClient
+        .from("usuarios")
+        .select("id,auth_user_id,email,empresa_id")
+        .eq("id", usuarioId)
+        .maybeSingle();
+      if (error) throw error;
+      profile = data;
+    } else {
+      const { data, error } = await adminClient
+        .from("usuarios")
+        .select("id,auth_user_id,email,empresa_id")
+        .eq("auth_user_id", authUserId)
+        .maybeSingle();
+      if (error) throw error;
+      profile = data;
+    }
+
+    if (!profile) {
+      return jsonResponse(404, {
+        success: false,
+        error: "profile_not_found",
+        message: "Utilizador não encontrado."
+      });
+    }
+
+    if (normalizeIdentifier(profile.auth_user_id) !== authUserId) {
+      return jsonResponse(403, {
+        success: false,
+        error: "auth_user_mismatch",
+        message: "O utilizador Auth não corresponde ao perfil."
+      });
+    }
+
+    const targetEmpresaId = normalizeIdentifier(profile.empresa_id || empresaId);
+    if (!targetEmpresaId) {
+      return jsonResponse(400, {
+        success: false,
+        error: "missing_empresa_id",
+        message: "Empresa obrigatória para alteração de password."
+      });
+    }
+    if (empresaId && normalizeIdentifier(profile.empresa_id) !== empresaId) {
+      return jsonResponse(403, {
+        success: false,
+        error: "tenant_access_denied",
+        message: "Não é possível alterar utilizadores de outra empresa."
       });
     }
 
