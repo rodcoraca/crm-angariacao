@@ -12,22 +12,30 @@ export function useRadar() {
   const [selectedOpportunity, setSelectedOpportunity] = useState(null);
   const [importingId, setImportingId] = useState(null);
   const importingIdsRef = useRef(new Set());
+  const reloadSequenceRef = useRef(0);
   const [page, setPage] = useState(1);
   const [pageSize] = useState(20);
 
   const reload = useCallback(async ({ page: _page, pageSize: _pageSize, filters: _filters, sort: _sort } = {}) => {
+    const sequence = ++reloadSequenceRef.current;
     setLoading(true);
     setError(null);
 
     try {
       clearRadarDataProvider();
       const data = await fetchRadarSnapshot({ page: _page, pageSize: _pageSize, filters: _filters, sort: _sort });
-      setSnapshot(data);
+      if (sequence === reloadSequenceRef.current) {
+        setSnapshot(data);
+      }
     } catch (err) {
-      setError(err);
-      setSnapshot(null);
+      if (sequence === reloadSequenceRef.current) {
+        setError(err);
+        setSnapshot(null);
+      }
     } finally {
-      setLoading(false);
+      if (sequence === reloadSequenceRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

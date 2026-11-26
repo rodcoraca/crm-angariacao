@@ -227,6 +227,7 @@ export default function Radar({ selectionRequest = null }) {
   const importingRequestsRef = useRef(new Set());
   const detailRef = useRef(null);
   const opportunityRowRefs = useRef(new Map());
+  const textFilterTimeoutRef = useRef(null);
   const lastOpenedOpportunityIdRef = useRef(null);
   const lastOpenedOpportunityRowRef = useRef(null);
   const paginatingRef = useRef(false);
@@ -518,6 +519,9 @@ export default function Radar({ selectionRequest = null }) {
       if (highlightTimeoutRef.current) {
         clearTimeout(highlightTimeoutRef.current);
       }
+      if (textFilterTimeoutRef.current) {
+        clearTimeout(textFilterTimeoutRef.current);
+      }
     };
   }, []);
 
@@ -753,6 +757,10 @@ export default function Radar({ selectionRequest = null }) {
   }, [snapshot]);
 
   const applyMultiFilter = (key, value) => {
+    if (textFilterTimeoutRef.current) {
+      clearTimeout(textFilterTimeoutRef.current);
+      textFilterTimeoutRef.current = null;
+    }
     const current = { filtroCidade, filtroEstado, filtroOrigem, filtroDistrito, filtroParticulares, filtroData, filtroTipologia, filtroPrecoMin, filtroPrecoMax };
     const setters = {
       filtroEstado: setFiltroEstado,
@@ -766,6 +774,17 @@ export default function Radar({ selectionRequest = null }) {
     setPage(1);
     reload({ page: 1, pageSize, filters: buildSQLFilters({ ...current, [key]: value }) });
   };
+
+  const scheduleTextFilterReload = useCallback((filters) => {
+    if (textFilterTimeoutRef.current) {
+      clearTimeout(textFilterTimeoutRef.current);
+    }
+    textFilterTimeoutRef.current = setTimeout(() => {
+      setPage(1);
+      reload({ page: 1, pageSize, filters: buildSQLFilters(filters) });
+      textFilterTimeoutRef.current = null;
+    }, 350);
+  }, [pageSize, reload]);
 
   const tabela = useMemo(() => {
     return mapRadarTableViewModel(snapshot?.rows || []);
@@ -1158,7 +1177,11 @@ export default function Radar({ selectionRequest = null }) {
                 aria-label="Filtro de concelho"
                 title="Filtro de concelho"
                 style={styles.filterControl}
-                onChange={(event) => { const v = event.target.value; setFiltroCidade(v); setPage(1); reload({ page: 1, pageSize, filters: buildSQLFilters({ filtroCidade: v, filtroEstado, filtroOrigem, filtroDistrito, filtroParticulares, filtroData, filtroTipologia, filtroPrecoMin, filtroPrecoMax }) }); }}
+                onChange={(event) => {
+                  const v = event.target.value;
+                  setFiltroCidade(v);
+                  scheduleTextFilterReload({ filtroCidade: v, filtroEstado, filtroOrigem, filtroDistrito, filtroParticulares, filtroData, filtroTipologia, filtroPrecoMin, filtroPrecoMax });
+                }}
               />
             </label>
 
@@ -1235,7 +1258,11 @@ export default function Radar({ selectionRequest = null }) {
                 value={filtroPrecoMin}
                 placeholder="Ex: 150000"
                 style={styles.filterControl}
-                onChange={(event) => { const v = event.target.value; setFiltroPrecoMin(v); setPage(1); reload({ page: 1, pageSize, filters: buildSQLFilters({ filtroCidade, filtroEstado, filtroOrigem, filtroDistrito, filtroParticulares, filtroData, filtroTipologia, filtroPrecoMin: v, filtroPrecoMax }) }); }}
+                onChange={(event) => {
+                  const v = event.target.value;
+                  setFiltroPrecoMin(v);
+                  scheduleTextFilterReload({ filtroCidade, filtroEstado, filtroOrigem, filtroDistrito, filtroParticulares, filtroData, filtroTipologia, filtroPrecoMin: v, filtroPrecoMax });
+                }}
               />
             </label>
 
@@ -1248,7 +1275,11 @@ export default function Radar({ selectionRequest = null }) {
                 value={filtroPrecoMax}
                 placeholder="Ex: 500000"
                 style={styles.filterControl}
-                onChange={(event) => { const v = event.target.value; setFiltroPrecoMax(v); setPage(1); reload({ page: 1, pageSize, filters: buildSQLFilters({ filtroCidade, filtroEstado, filtroOrigem, filtroDistrito, filtroParticulares, filtroData, filtroTipologia, filtroPrecoMin, filtroPrecoMax: v }) }); }}
+                onChange={(event) => {
+                  const v = event.target.value;
+                  setFiltroPrecoMax(v);
+                  scheduleTextFilterReload({ filtroCidade, filtroEstado, filtroOrigem, filtroDistrito, filtroParticulares, filtroData, filtroTipologia, filtroPrecoMin, filtroPrecoMax: v });
+                }}
               />
             </label>
           </div>
@@ -1261,6 +1292,10 @@ export default function Radar({ selectionRequest = null }) {
               variant="ghost"
               style={nowrapButtonStyle}
               onClick={() => {
+                if (textFilterTimeoutRef.current) {
+                  clearTimeout(textFilterTimeoutRef.current);
+                  textFilterTimeoutRef.current = null;
+                }
                 setFiltroDistrito([]);
                 setFiltroCidade("");
                 setFiltroEstado([]);
