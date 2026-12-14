@@ -33,6 +33,8 @@ import {
   formatPublishedDate,
   OLX_PROMOTION_REFERENCE_TOOLTIP
 } from "../modules/radar/utils/radarUtils";
+import { avaliarOportunidade } from "../modules/radar/services/radarScoreService";
+import { getEligibleProviders, isProviderEligible } from "../modules/radar/utils/providerSyncEligibility";
 
 const PROVIDER_LOGOS = {
   imovirtual: imovirtualLogo,
@@ -379,20 +381,8 @@ export default function Radar({ selectionRequest = null }) {
   });
 
   const eligibleProviders = useMemo(
-    () => AVAILABLE_PROVIDERS.filter((providerCode) => {
-      if (providerCode === "idealista") {
-        return false;
-      }
-
-      const status = providerSyncStatuses[providerCode];
-      return Boolean(status?.canSync) && !status?.sync_running;
-    }),
+    () => getEligibleProviders(AVAILABLE_PROVIDERS, providerSyncStatuses),
     [AVAILABLE_PROVIDERS, providerSyncStatuses]
-  );
-
-  const isProviderSyncRunning = useMemo(
-    () => Object.values(providerSyncStatuses).some((status) => Boolean(status?.sync_running)),
-    [providerSyncStatuses]
   );
 
   const canRunAnyProvider = !providerSyncStatusLoading && eligibleProviders.length > 0;
@@ -538,12 +528,12 @@ export default function Radar({ selectionRequest = null }) {
   }, [originalCloseDetail, restoreSelectedOpportunityRow]);
 
   const handleManualSync = useCallback(() => {
-    if (isProviderSyncRunning) {
+    if (providerSyncStatusLoading || !canRunAnyProvider) {
       return;
     }
 
     setSyncPreparationOpen(true);
-  }, [isProviderSyncRunning]);
+  }, [canRunAnyProvider, providerSyncStatusLoading]);
 
   const reloadWithCurrentFilters = useCallback((nextPage = page, nextPageSize = pageSize) => {
     reload({
@@ -592,7 +582,7 @@ export default function Radar({ selectionRequest = null }) {
   const syncGuardRef = useRef(false);
 
   const handleConfirmSyncPreparation = useCallback(async (config) => {
-    if (syncGuardRef.current || isProviderSyncRunning) {
+    if (syncGuardRef.current) {
       return;
     }
 
@@ -619,7 +609,13 @@ export default function Radar({ selectionRequest = null }) {
       await waitForRenderCommit();
 
       const results = [];
-      const selectedStatuses = await getProviderSyncStatuses(selectedProviders);
+      let selectedStatuses = {};
+      try {
+        selectedStatuses = await getProviderSyncStatuses(selectedProviders);
+      } catch (error) {
+        notifyError("Não foi possível validar o estado dos providers.");
+        return;
+      }
       for (const provider of selectedProviders) {
         const normalizedProvider = String(provider || "").trim().toLowerCase();
         if (!AVAILABLE_PROVIDERS.includes(normalizedProvider)) {
@@ -627,15 +623,19 @@ export default function Radar({ selectionRequest = null }) {
           continue;
         }
 
-        const status = selectedStatuses[normalizedProvider] || providerSyncStatuses[normalizedProvider];
+        const status = selectedStatuses[normalizedProvider];
         setProviderSyncStatuses((current) => ({
           ...current,
           [normalizedProvider]: status
         }));
 
-        const canSync = Boolean(status?.canSync) && !status?.sync_running;
+        const canSync = isProviderEligible(status);
         if (!canSync) {
-          notifyInfo(`Atualização disponível apenas de 4 em 4 horas para ${normalizedProvider}.`);
+          if (status?.sync_running) {
+            notifyInfo(`${normalizedProvider} está ocupado por outra sincronização.`);
+          } else {
+            notifyInfo(`Atualização disponível apenas de 4 em 4 horas para ${normalizedProvider}.`);
+          }
           continue;
         }
 
@@ -655,7 +655,7 @@ export default function Radar({ selectionRequest = null }) {
     } finally {
       syncGuardRef.current = false;
     }
-  }, [filtroPrecoMax, filtroPrecoMin, filtroTipologia, isProviderSyncRunning, reload, waitForRenderCommit]);
+  }, [AVAILABLE_PROVIDERS, reload, waitForRenderCommit]);
 
   const handleImportOpportunity = useCallback(async (opportunity) => {
     const opportunityId = String(opportunity?.id || "").trim();
@@ -976,6 +976,39 @@ export default function Radar({ selectionRequest = null }) {
       }
     },
     {
+      key: "inteligencia",
+      title: "Score",
+      width: "7%",
+      render: (row) => {
+        const assessment = avaliarOportunidade(row?.rawOpportunity || row);
+        const scoreColor = assessment.score >= 70
+          ? "#C2410C"
+          : assessment.score >= 45
+            ? "#B45309"
+            : theme.colors.muted;
+
+        return (
+          <span
+            title={`${assessment.classification}: ${assessment.signals.join(" · ")}`}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              minWidth: 42,
+              padding: "5px 8px",
+              borderRadius: 999,
+              background: assessment.score >= 70 ? "#FFF0E8" : assessment.score >= 45 ? "#FFF7ED" : "#F1F5F9",
+              color: scoreColor,
+              fontWeight: 800,
+              fontSize: "0.78rem"
+            }}
+          >
+            {assessment.score}
+          </span>
+        );
+      }
+    },
+    {
       key: "acoes",
       title: "Ações",
       width: "12%",
@@ -1007,7 +1040,9 @@ export default function Radar({ selectionRequest = null }) {
     nowrapButtonStyle,
     openOpportunityDetail,
     styles.linkButton,
-    styles.rowActions
+    styles.rowActions,
+    theme.colors.muted,
+    theme.colors.text
   ]);
 
   const tableRows = useMemo(() => {
@@ -1324,18 +1359,16 @@ export default function Radar({ selectionRequest = null }) {
                 variant="secondary"
                 style={nowrapButtonStyle}
                 onClick={handleManualSync}
-                disabled={providerSyncStatusLoading || !canRunAnyProvider || isProviderSyncRunning}
+                disabled={providerSyncStatusLoading || !canRunAnyProvider}
               >
                 {providerSyncStatusLoading
                   ? "⏳ A carregar estado dos providers..."
-                  : isProviderSyncRunning
-                    ? "⏳ Atualizando oportunidades… Aguarde."
-                    : canRunAnyProvider
-                      ? "🔄 Atualizar Oportunidades"
-                      : "⏱️ Aguarde a próxima sincronização"}
+                  : canRunAnyProvider
+                    ? "🔄 Atualizar Oportunidades"
+                    : "⏱️ Aguarde a próxima sincronização"}
               </Button>
 
-              {!providerSyncStatusLoading && !canRunAnyProvider && !isProviderSyncRunning && (
+              {!providerSyncStatusLoading && !canRunAnyProvider && (
                 <p
                   style={{
                     marginLeft: 12,
@@ -1528,6 +1561,58 @@ export default function Radar({ selectionRequest = null }) {
               <strong style={styles.detailTitle}>{selectedOpportunity.titulo}</strong>
               <Badge variant="primary" style={{ marginLeft: '10px', fontSize: '1.1em', ...nowrapBadgeStyle }}>{selectedOpportunity.preco}</Badge>
             </div>
+
+            {(() => {
+              const assessment = avaliarOportunidade(selectedOpportunity);
+              return (
+                <div style={{
+                  margin: "14px 0 18px",
+                  padding: "16px",
+                  border: "1px solid #FED7AA",
+                  borderLeft: "4px solid #FF6B1A",
+                  borderRadius: 12,
+                  background: "#FFFAF6"
+                }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                    <div>
+                      <div style={{ color: "#9A3412", fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: ".06em" }}>
+                        Inteligência comercial
+                      </div>
+                      <strong style={{ display: "block", color: "#0D2C4D", fontSize: 22, lineHeight: 1.25 }}>
+                        {assessment.score}/100 · {assessment.classification}
+                      </strong>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {assessment.daysOnMarket !== null ? (
+                        <Badge variant="neutral" style={nowrapBadgeStyle}>
+                          {assessment.daysOnMarket === 0 ? "Publicado hoje" : `${assessment.daysOnMarket} dias no mercado`}
+                        </Badge>
+                      ) : null}
+                      {selectedOpportunity.is_private_owner ? (
+                        <Badge variant="warning" style={nowrapBadgeStyle}>Particular</Badge>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div style={{ marginTop: 12, display: "grid", gap: 6 }}>
+                    <strong style={{ color: "#0D2C4D", fontSize: 13 }}>Porque merece atenção</strong>
+                    {assessment.signals.map((signal, index) => (
+                      <div key={`${index}-${signal}`} style={{ color: "#475569", fontSize: 12, lineHeight: 1.45 }}>
+                        • {signal}
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ marginTop: 12, paddingTop: 10, borderTop: "1px solid #FED7AA" }}>
+                    <strong style={{ color: "#9A3412", fontSize: 12 }}>Próxima ação sugerida</strong>
+                    <div style={{ color: "#334155", fontSize: 13, marginTop: 3, lineHeight: 1.5 }}>
+                      {assessment.nextAction}
+                    </div>
+                  </div>
+                  <div style={{ color: "#64748B", fontSize: 10, marginTop: 10 }}>
+                    Score indicativo calculado a partir dos dados disponíveis no anúncio, não é uma avaliação de mercado.
+                  </div>
+                </div>
+              );
+            })()}
 
             {selectedOpportunity.is_inactive ? (
               <Badge variant="danger" style={{ marginBottom: theme.spacing.sm, ...nowrapBadgeStyle }}>

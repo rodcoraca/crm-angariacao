@@ -43,7 +43,7 @@ export async function getProviderSyncStatuses(providerCodes = []) {
 function createUnavailableStatus(providerCode) {
   return {
     provider_code: providerCode,
-    canSync: true,
+    canSync: false,
     remainingMs: 0,
     sync_running: false,
     next_execution: null,

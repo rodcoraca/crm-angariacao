@@ -10,6 +10,7 @@ import imovirtualLogo from "../../assets/imovirtual.jpg";
 import custojustoLogo from "../../assets/custojusto.jpg";
 import idealistaLogo from "../../assets/idealista.jpg";
 import olxLogo from "../../assets/olx.jpg";
+import { isProviderEligible } from "../../modules/radar/utils/providerSyncEligibility";
 
 const DEFAULT_PROVIDERS = [
   { value: "imovirtual", label: "Imovirtual" },
@@ -99,11 +100,8 @@ export default function SyncPreparationModal({
     () => availableProviders
       .filter((providerItem) => {
         const providerValue = normalizeProviderValue(providerItem.value);
-        if (providerValue === "idealista") {
-          return false;
-        }
         const status = providerStatuses[providerValue];
-        return Boolean(status?.canSync) && !status?.sync_running;
+        return providerValue !== "idealista" && isProviderEligible(status);
       })
       .map((providerItem) => normalizeProviderValue(providerItem.value)),
     [availableProviders, providerStatuses]
@@ -113,11 +111,11 @@ export default function SyncPreparationModal({
     .filter(Boolean);
   const eligibleSelectedProviders = effectiveSelectedProviders
     .filter((providerValue) => eligibleProviderValues.includes(providerValue));
-  const selectedSelectableProviderCount = selectableProviderValues
+  const selectedSelectableProviderCount = eligibleProviderValues
     .filter((providerValue) => effectiveSelectedProviders.includes(providerValue))
     .length;
-  const allSelectedProviders = selectableProviderValues.length > 0
-    && selectedSelectableProviderCount === selectableProviderValues.length;
+  const allSelectedProviders = eligibleProviderValues.length > 0
+    && selectedSelectableProviderCount === eligibleProviderValues.length;
   const someSelectedProviders = selectedSelectableProviderCount > 0 && !allSelectedProviders;
   const primaryActionLabel = eligibleSelectedProviders.length === 0
     ? "Nenhum provider selecionado"
@@ -129,18 +127,6 @@ export default function SyncPreparationModal({
 
   useEffect(() => {
     if (!open) return;
-
-    setSelectedProviders((current) => {
-      const normalizedCurrent = current
-        .map(normalizeProviderValue)
-          .filter((value) => Boolean(value) && selectableProviderValues.includes(value));
-
-      if (normalizedCurrent.length === 0) {
-          return [...selectableProviderValues];
-      }
-
-        return normalizedCurrent.length > 0 ? normalizedCurrent : [...selectableProviderValues];
-    });
 
     let active = true;
     setDistrictQuery("");
@@ -237,6 +223,23 @@ export default function SyncPreparationModal({
     };
   }, [open, availableProviders]);
 
+  useEffect(() => {
+    if (!open) return;
+
+    setSelectedProviders((current) => {
+      const normalizedCurrent = current.map(normalizeProviderValue).filter(Boolean);
+      const eligibleSelected = normalizedCurrent.filter((providerValue) =>
+        eligibleProviderValues.includes(providerValue)
+      );
+
+      if (normalizedCurrent.length === 0) {
+        return [...eligibleProviderValues];
+      }
+
+      return eligibleSelected;
+    });
+  }, [open, eligibleProviderValues]);
+
   const visibleDistricts = useMemo(() => {
     const query = districtQuery.trim().toLocaleLowerCase("pt-PT");
     if (!query) return districts;
@@ -257,7 +260,7 @@ export default function SyncPreparationModal({
     const providerItem = availableProviders.find(
       (item) => normalizeProviderValue(item.value) === normalizedProviderValue
     );
-    if (!providerItem || isDisabledProvider(providerItem)) {
+    if (!providerItem || isDisabledProvider(providerItem) || !eligibleProviderValues.includes(normalizedProviderValue)) {
       return;
     }
 
@@ -272,7 +275,7 @@ export default function SyncPreparationModal({
   }
 
   function toggleAllProviders() {
-    if (selectableProviderValues.length === 0) {
+    if (eligibleProviderValues.length === 0) {
       return;
     }
 
@@ -280,12 +283,12 @@ export default function SyncPreparationModal({
       const normalizedCurrent = current.map(normalizeProviderValue);
 
       if (allSelectedProviders) {
-        return normalizedCurrent.filter((providerValue) => !selectableProviderValues.includes(providerValue));
+        return normalizedCurrent.filter((providerValue) => !eligibleProviderValues.includes(providerValue));
       }
 
       return Array.from(new Set([
-        ...normalizedCurrent.filter((providerValue) => !selectableProviderValues.includes(providerValue)),
-        ...selectableProviderValues
+        ...normalizedCurrent.filter((providerValue) => !eligibleProviderValues.includes(providerValue)),
+        ...eligibleProviderValues
       ]));
     });
   }
@@ -593,7 +596,7 @@ export default function SyncPreparationModal({
         <div className="sync-modal-section-heading">
           <strong id="sync-provider-label">Providers</strong>
           <span style={{ color: theme.colors.muted, fontSize: theme.typography.caption?.fontSize || "0.8rem" }}>
-            {eligibleSelectedProviders.length} de {selectableProviderValues.length}
+            {eligibleSelectedProviders.length} de {eligibleProviderValues.length}
           </span>
         </div>
 
@@ -604,7 +607,7 @@ export default function SyncPreparationModal({
             ref={(element) => {
               if (element) element.indeterminate = someSelectedProviders;
             }}
-            disabled={selectableProviderValues.length === 0}
+            disabled={eligibleProviderValues.length === 0}
             onChange={toggleAllProviders}
           />
           <span>Todos</span>
@@ -618,7 +621,7 @@ export default function SyncPreparationModal({
               ? "Em breve"
               : (status?.last_execution ? formatShortDateTime(status.last_execution) : "Ainda não atualizado");
             const statusText = getProviderStatusText(status, providerValue);
-            const isDisabled = isDisabledProvider(providerItem);
+            const isDisabled = isDisabledProvider(providerItem) || !eligibleProviderValues.includes(providerValue);
             const isChecked = !isDisabled && effectiveSelectedProviders.includes(providerValue);
             const logoUrl = getProviderLogo(providerItem.value);
 

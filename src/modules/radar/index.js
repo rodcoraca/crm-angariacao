@@ -10,7 +10,7 @@ export { RadarProvider } from "./providers/RadarProvider";
 export { OlxProvider } from "./providers/OlxProvider";
 export { useRadar } from "./hooks/useRadar";
 export { RadarViewModel, createRadarViewModel } from "./viewmodels/radarViewModel";
-export { calcularScoreInteligente, recalcularOpportunityScore } from "./services/radarScoreService";
+export { avaliarOportunidade, calcularScoreInteligente, recalcularOpportunityScore } from "./services/radarScoreService";
 export {
   appendRadarMetadataBlockOnce,
   buildRadarLeadMetadata,
