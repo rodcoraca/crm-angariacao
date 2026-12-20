@@ -1,16 +1,20 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --os-color-primary: #0E4D64;
+  /* Brand */
+  --os-color-primary: #F97316;
   --os-color-secondary: #16A34A;
   --os-color-accent: #F97316;
+  --os-color-brand-dark: #10222D;
+  --os-color-accent-soft: #FFF4D6;
+  --os-color-accent-light: #FFE6A6;
   --os-color-danger: #DC2626;
   --os-color-surface: #FFFFFF;
-  --os-color-surface-soft: #F8FAFC;
-  --os-color-background: #F3F7FA;
-  --os-color-border: #D7E2EA;
-  --os-color-text: #10222D;
-  --os-color-muted: #5B6B76;
+  --os-color-surface-soft: #FFFBF2;
+  --os-color-background: #F7F7F4;
+  --os-color-border: #E8E6DF;
+  --os-color-text: #111C24;
+  --os-color-muted: #65717A;
   --os-color-text-light: #FFFFFF;
   --os-status-success-surface: #ECFDF3;
   --os-status-success-border: #86EFAC;
@@ -38,13 +42,16 @@
   --os-elevation-2: 0 4px 10px rgba(16, 34, 45, 0.10);
   --os-elevation-3: 0 8px 18px rgba(16, 34, 45, 0.14);
 
-  --os-font-h1-size: 32px;
-  --os-font-h1-weight: 600;
-  --os-font-h2-size: 24px;
-  --os-font-h2-weight: 600;
-  --os-font-card-title-size: 16px;
+  --os-font-family: 'Inter', 'Montserrat', 'Segoe UI', sans-serif;
+  --os-font-h1-size: 38px;
+  --os-font-h1-weight: 700;
+  --os-font-h2-size: 28px;
+  --os-font-h2-weight: 700;
+  --os-font-h3-size: 22px;
+  --os-font-h3-weight: 600;
+  --os-font-card-title-size: 18px;
   --os-font-card-title-weight: 600;
-  --os-font-body-size: 14px;
+  --os-font-body-size: 15px;
   --os-font-body-weight: 400;
   --os-font-caption-size: 13px;
   --os-font-caption-weight: 400;
@@ -56,7 +63,7 @@ html, body, #root {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  font-family: 'Montserrat', 'Segoe UI', sans-serif;
+  font-family: var(--os-font-family);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background: var(--os-color-background);
@@ -73,13 +80,21 @@ html, body, #root {
 h1, .os-h1 {
   font-size: var(--os-font-h1-size);
   font-weight: var(--os-font-h1-weight);
-  line-height: 1.2;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+h3, .os-h3 {
+  font-size: var(--os-font-h3-size);
+  font-weight: var(--os-font-h3-weight);
+  line-height: 1.25;
 }
 
 h2, .os-h2 {
   font-size: var(--os-font-h2-size);
   font-weight: var(--os-font-h2-weight);
-  line-height: 1.25;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
 }
 
 .os-card-title {
