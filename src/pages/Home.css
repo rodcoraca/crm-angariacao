@@ -2,8 +2,8 @@
   display: grid;
   gap: 12px;
   padding: 20px;
-  background: var(--os-cockpit-background);
-  border-radius: 20px;
+  background: var(--os-color-background);
+  border-radius: 0;
 }
 
 .cockpit-topbar {
@@ -326,20 +326,23 @@
   box-shadow: none !important;
 }
 
-.cockpit-kpi-card,
-.cockpit-stat-tile,
-.cockpit-radar-card,
-.cockpit-agenda-item,
-.cockpit-alert-item,
-.cockpit-future-agenda-hint,
-.cockpit-postit,
-.cockpit-postit__textarea,
-.cockpit-postit__button,
-.cockpit-postit-add,
-.cockpit-agenda-action {
-  border-color: #101820 !important;
-  background-color: #FFFFFF;
-  box-shadow: none !important;
+.cockpit-kpi-card {
+  border-color: rgba(16, 24, 32, 0.14) !important;
+  background: #FFFFFF;
+  box-shadow: 0 4px 14px rgba(16, 24, 32, 0.04) !important;
+  border-top: 3px solid #DDE8E2;
+}
+
+.cockpit-kpi-card:nth-child(3n + 1) {
+  border-top-color: #EA6A16;
+}
+
+.cockpit-kpi-card:nth-child(3n + 2) {
+  border-top-color: #16A34A;
+}
+
+.cockpit-kpi-card:nth-child(3n + 3) {
+  border-top-color: #DC2626;
 }
 
 .cockpit-kpi-grid--carteira {
@@ -467,7 +470,14 @@
   gap: 14px;
   min-width: 0;
   background: #FFFFFF;
-  box-shadow: none !important;
+  border-color: rgba(16, 24, 32, 0.16) !important;
+  box-shadow: 0 6px 18px rgba(16, 24, 32, 0.035) !important;
+}
+
+.cockpit-panel--pipeline {
+  border-top: 3px solid #EA6A16;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 225, 0.42) 0%, #FFFFFF 44%);
 }
 
 .cockpit-panel__header {
@@ -502,7 +512,7 @@
 
 .cockpit-stat-grid--five {
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  border: 1px solid #101820;
+  border: 1px solid rgba(16, 24, 32, 0.12);
   border-radius: 12px;
   overflow: hidden;
   background: #FFFFFF;
@@ -520,7 +530,7 @@
 
 .cockpit-panel--pipeline .cockpit-stat-tile {
   border: 0;
-  border-left: 1px solid #101820;
+  border-left: 1px solid rgba(16, 24, 32, 0.10);
   border-radius: 0;
   background: transparent;
   box-shadow: none !important;

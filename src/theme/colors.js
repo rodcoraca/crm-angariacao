@@ -8,12 +8,12 @@ export const colors = {
   light: "#F3F7FA",
   surface: "#FFFFFF",
   surfaceSoft: "#F8FAFC",
-  background: "#F3F7FA",
+  background: "#FFFDF6",
   border: "#D7E2EA",
   muted: "#5B6B76",
   text: "#10222D",
   textLight: "#FFFFFF",
-  inputBackground: "#FFFFFF",
+  inputBackground: "#F8FAFC",
   focus: "#101820",
   brandGradient: "linear-gradient(135deg, #101820 0%, #16A34A 100%)",
 
@@ -29,7 +29,7 @@ export const colors = {
   statusWarningBorder: "#E6B949",
   statusWarningText: "#7A4E00",
 
-  statusInfoSurface: "#FFFFFF",
-  statusInfoBorder: "#101820",
-  statusInfoText: "#101820"
+  statusInfoSurface: "#EFF6FF",
+  statusInfoBorder: "#BFDBFE",
+  statusInfoText: "#1D4ED8"
 };

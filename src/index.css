@@ -7,7 +7,7 @@
   --os-color-danger: #DC2626;
   --os-color-surface: #FFFFFF;
   --os-color-surface-soft: #F8FAFC;
-  --os-color-background: #F3F7FA;
+  --os-color-background: #FFFDF6;
   --os-color-border: #D7E2EA;
   --os-color-text: #10222D;
   --os-color-muted: #5B6B76;
@@ -24,18 +24,6 @@
   --os-status-info-surface: #EFF6FF;
   --os-status-info-border: #BFDBFE;
   --os-status-info-text: #1D4ED8;
-
-  --os-toolbar-background: #FFFFFF;
-  --os-toolbar-border: #101820;
-  --os-toolbar-field-background: transparent;
-  --os-toolbar-field-radius: 0;
-  --os-toolbar-field-border-width: 0;
-  --os-cockpit-surface: #FFFFFF;
-  --os-cockpit-background: #FFF8E1;
-  --os-cockpit-border: #101820;
-  --os-cockpit-muted-border: #101820;
-  --os-cockpit-radius: 12px;
-  --os-cockpit-agenda-accent: #B84B12;
 
   --os-gap: 12px;
   --os-padding: 16px;
@@ -80,70 +68,6 @@ html, body, #root {
 
 * {
   box-sizing: border-box;
-}
-
-.os-toolbar {
-  background: var(--os-toolbar-background);
-  border: var(--os-toolbar-field-border-width) solid var(--os-toolbar-border);
-  box-shadow: none;
-  backdrop-filter: none;
-}
-
-.os-toolbar-field {
-  background: var(--os-toolbar-field-background);
-  border: var(--os-toolbar-field-border-width) solid var(--os-toolbar-border);
-  border-radius: var(--os-toolbar-field-radius);
-  box-shadow: none;
-}
-
-.os-header-bar {
-  display: grid;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-  background: #FFFFFF;
-  color: #101820;
-  border-top: 4px solid #101820;
-  border-bottom: 1px solid #101820;
-  box-shadow: none;
-}
-
-.os-header-zone {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: 12px;
-}
-
-.os-header-zone--start {
-  justify-content: flex-start;
-}
-
-.os-header-zone--center {
-  width: 100%;
-  justify-content: center;
-}
-
-.os-header-zone--end {
-  justify-content: flex-end;
-}
-
-.os-cockpit-card {
-  background: var(--os-cockpit-surface) !important;
-  border: 1px solid var(--os-cockpit-border) !important;
-  border-radius: var(--os-cockpit-radius) !important;
-  box-shadow: none !important;
-}
-
-.os-cockpit-field {
-  background: var(--os-cockpit-surface) !important;
-  border: 1px solid var(--os-cockpit-border) !important;
-  border-radius: var(--os-cockpit-radius) !important;
-  box-shadow: none !important;
-}
-
-.os-cockpit-divider {
-  border-color: var(--os-cockpit-divider, var(--os-cockpit-border)) !important;
 }
 
 h1, .os-h1 {
