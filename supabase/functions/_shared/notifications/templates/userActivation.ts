@@ -27,13 +27,13 @@ export function buildUserActivationNotification(
     title: subject,
     preheader: "Defina a sua palavra-passe para ativar a conta OSFlow.",
     children: `
-      <h1 style="margin:0 0 18px; font-size:25px; line-height:1.25; color:#0d2c4d; font-weight:700;">${subject}</h1>
-      <p style="margin:0 0 16px; font-size:16px; line-height:1.7; color:#243447;">${greeting}</p>
-      <p style="margin:0 0 22px; font-size:16px; line-height:1.7; color:#243447;">A sua conta OSFlow está pronta. Aceda ao botão abaixo para definir a sua palavra-passe e concluir a ativação.</p>
+      <h1 style="margin:0 0 16px; font-size:22px; line-height:1.25; color:#ea6a16; font-weight:700;">${subject}</h1>
+      <p style="margin:0 0 14px; font-size:15px; line-height:1.65; color:#243447;">${greeting}</p>
+      <p style="margin:0 0 20px; font-size:15px; line-height:1.65; color:#243447;">A sua conta OSFlow está pronta. Aceda ao botão abaixo para definir a sua palavra-passe e concluir a ativação.</p>
       <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:0 auto 24px;">
         <tr>
-          <td align="center" bgcolor="#0d2c4d" style="border-radius:10px;">
-            <a class="osflow-button" href="${safeActionLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block; min-width:210px; padding:14px 22px; border-radius:10px; background:#0d2c4d; color:#ffffff; font-size:15px; line-height:1.2; font-weight:700; text-decoration:none; text-align:center;">Ativar conta</a>
+          <td align="center" bgcolor="#ea6a16" style="border-radius:10px;">
+            <a class="osflow-button" href="${safeActionLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block; min-width:210px; padding:13px 22px; border-radius:10px; background:#ea6a16; color:#ffffff; font-size:14px; line-height:1.2; font-weight:700; text-decoration:none; text-align:center;">Ativar conta</a>
           </td>
         </tr>
       </table>

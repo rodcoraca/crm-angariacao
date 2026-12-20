@@ -126,6 +126,7 @@ export function queryAgendaLembretesHoje(camposLembrete, dataHoje, limite, empre
     .from("lead_lembretes")
     .select(`${camposLembrete},lead:lead_id (id,nome,telefone)`)
     .eq("estado", "ativo")
+    .eq("tipo", "lembrete")
     .eq("data_lembrete", dataHoje)
     .order("hora_lembrete", { ascending: true, nullsFirst: false })
     .limit(limite), empresaId);
@@ -139,6 +140,7 @@ export function queryAgendaLembretesFuturos(camposLembrete, dataInicio, dataFim 
     .from("lead_lembretes")
     .select(`${camposLembrete},lead:lead_id (id,nome,telefone)`)
     .eq("estado", "ativo")
+    .eq("tipo", "lembrete")
     .gte("data_lembrete", dataInicio)
     .order("data_lembrete", { ascending: true })
     .order("hora_lembrete", { ascending: true, nullsFirst: false }), empresaId);
@@ -147,6 +149,19 @@ export function queryAgendaLembretesFuturos(camposLembrete, dataInicio, dataFim 
   if (limite) query = query.limit(limite);
   if (usuarioId) query = query.eq("criado_por", usuarioId);
 
+  return query;
+}
+
+export function queryAgendaAlertasAtribuicao(camposAlerta, limite = null, empresaId = null, usuarioId = null) {
+  let query = applyEmpresaScope(supabase
+    .from("lead_lembretes")
+    .select(`${camposAlerta},lead:lead_id (id,nome,telefone)`)
+    .eq("estado", "ativo")
+    .eq("tipo", "atribuicao_lead")
+    .order("criado_at", { ascending: false }), empresaId);
+
+  if (limite) query = query.limit(limite);
+  if (usuarioId) query = query.eq("criado_por", usuarioId);
   return query;
 }
 

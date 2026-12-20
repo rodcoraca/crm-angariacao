@@ -7,7 +7,7 @@ export default function Layout({ children, header, sidebar, footer, collapsed })
   const theme = useTheme();
 
   return (
-    <div style={{ ...wrapperStyle, background: theme.colors.background }}>
+    <div style={{ ...wrapperStyle, background: "var(--os-color-background)" }}>
       {sidebar && (
         <aside
           style={{
@@ -23,7 +23,7 @@ export default function Layout({ children, header, sidebar, footer, collapsed })
 
       <div style={mainAreaStyle}>
         {header && <Header>{header}</Header>}
-        <main style={{ ...contentStyle, background: theme.colors.background }}>{children}</main>
+        <main style={{ ...contentStyle, background: "var(--os-color-background)" }}>{children}</main>
         {footer && <Footer>{footer}</Footer>}
       </div>
     </div>

@@ -1,4 +1,5 @@
 import type { NotificationSendPayload } from "../types.ts";
+import { buildOsflowEmailLayout } from "./layouts/osflowLayout.ts";
 
 type DemoRequestTemplatePayload = {
   id?: string | null;
@@ -34,16 +35,20 @@ export function buildDemoRequestNotification(
     `Nº Consultores: ${payload.numero_consultores}`
   ].join("\n");
 
-  const html = [
-    "<h1>Novo Pedido de Demonstração - OSFlow</h1>",
-    "<dl>",
-    `<dt>Nome:</dt><dd>${escapeHtml(payload.nome)}</dd>`,
-    `<dt>Empresa:</dt><dd>${escapeHtml(payload.empresa)}</dd>`,
-    `<dt>Email:</dt><dd>${escapeHtml(payload.email)}</dd>`,
-    `<dt>Telefone:</dt><dd>${escapeHtml(payload.telefone)}</dd>`,
-    `<dt>Nº Consultores:</dt><dd>${escapeHtml(payload.numero_consultores)}</dd>`,
-    "</dl>"
-  ].join("\n");
+  const html = buildOsflowEmailLayout({
+    title: subject,
+    preheader: "Novo pedido de demonstração recebido pela OSFlow.",
+    children: `
+      <h1 style="margin:0 0 16px; font-size:22px; line-height:1.25; color:#ea6a16; font-weight:700;">Novo pedido de demonstração</h1>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; border-collapse:separate; border-spacing:0; background:#fffaf5; border:1px solid #f1dfd2; border-radius:12px; overflow:hidden;">
+        <tr><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#526173; font-size:13px;">Nome:</td><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#172033; font-size:13px; font-weight:700;">${escapeHtml(payload.nome)}</td></tr>
+        <tr><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#526173; font-size:13px;">Empresa:</td><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#172033; font-size:13px; font-weight:700;">${escapeHtml(payload.empresa)}</td></tr>
+        <tr><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#526173; font-size:13px;">Email:</td><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#172033; font-size:13px; font-weight:700;">${escapeHtml(payload.email)}</td></tr>
+        <tr><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#526173; font-size:13px;">Telefone:</td><td style="padding:12px 18px; border-bottom:1px solid #f1dfd2; color:#172033; font-size:13px; font-weight:700;">${escapeHtml(payload.telefone)}</td></tr>
+        <tr><td style="padding:12px 18px; color:#526173; font-size:13px;">Nº Consultores:</td><td style="padding:12px 18px; color:#172033; font-size:13px; font-weight:700;">${escapeHtml(payload.numero_consultores)}</td></tr>
+      </table>
+    `
+  });
 
   return {
     recipient,

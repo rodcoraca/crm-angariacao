@@ -1,9 +1,9 @@
 export const colors = {
-  primary: "#0E4D64",
+  primary: "#101820",
   secondary: "#16A34A",
-  accent: "#F97316",
+  accent: "#EA6A16",
   success: "#16A34A",
-  warning: "#F97316",
+  warning: "#EA6A16",
   danger: "#DC2626",
   light: "#F3F7FA",
   surface: "#FFFFFF",
@@ -13,9 +13,9 @@ export const colors = {
   muted: "#5B6B76",
   text: "#10222D",
   textLight: "#FFFFFF",
-  inputBackground: "#F8FAFC",
-  focus: "#0E4D64",
-  brandGradient: "linear-gradient(135deg, #0E4D64 0%, #16A34A 100%)",
+  inputBackground: "#FFFFFF",
+  focus: "#101820",
+  brandGradient: "linear-gradient(135deg, #101820 0%, #16A34A 100%)",
 
   statusSuccessSurface: "#ECFDF3",
   statusSuccessBorder: "#86EFAC",
@@ -25,11 +25,11 @@ export const colors = {
   statusDangerBorder: "#FCA5A5",
   statusDangerText: "#991B1B",
 
-  statusWarningSurface: "#FFFBEB",
-  statusWarningBorder: "#FCD34D",
-  statusWarningText: "#92400E",
+  statusWarningSurface: "#FFF8E1",
+  statusWarningBorder: "#E6B949",
+  statusWarningText: "#7A4E00",
 
-  statusInfoSurface: "#EFF6FF",
-  statusInfoBorder: "#BFDBFE",
-  statusInfoText: "#1D4ED8"
+  statusInfoSurface: "#FFFFFF",
+  statusInfoBorder: "#101820",
+  statusInfoText: "#101820"
 };

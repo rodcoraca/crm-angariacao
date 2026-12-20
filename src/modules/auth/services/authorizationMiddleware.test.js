@@ -4,6 +4,41 @@ import {
 } from "./authorizationMiddleware";
 import { getAllPermissionDefinitions } from "./permissionCatalog";
 
+describe("autorizacao de Marketing", () => {
+  it("regista marketing.view no catalogo e protege a vista", () => {
+    expect(getAllPermissionDefinitions()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "marketing.view",
+          module: "marketing",
+          group: "visao_geral"
+        }),
+        expect.objectContaining({
+          code: "marketing.platforms.view",
+          module: "marketing",
+          group: "plataformas"
+        })
+      ])
+    );
+    expect(getRequiredPermission("marketing")).toBe("marketing.view");
+    expect(authorizeProtectedView("marketing", {
+      user: { id: "auth-user" },
+      activeCompanyId: "empresa-1",
+      perfil: { permissoes: { "crm.view": true } }
+    }).allowed).toBe(false);
+    expect(authorizeProtectedView("marketing", {
+      user: { id: "auth-user" },
+      activeCompanyId: "empresa-1",
+      perfil: { permissoes: { "marketing.view": true } }
+    }).allowed).toBe(true);
+    expect(getAllPermissionDefinitions().some((permission) =>
+      ["marketing.sync", "marketing.platforms.connect", "marketing.platforms.manage",
+        "marketing.platforms.disconnect", "marketing.forms.manage", "marketing.logs.view"]
+        .includes(permission.code)
+    )).toBe(false);
+  });
+});
+
 describe("autorizacao de Leads Acompanhamento", () => {
   it("regista a permissao propria no catalogo", () => {
     expect(getAllPermissionDefinitions()).toEqual(

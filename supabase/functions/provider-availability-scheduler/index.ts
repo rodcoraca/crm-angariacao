@@ -329,7 +329,6 @@ Deno.serve(async (request: Request) => {
   let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   let heartbeatPromise: Promise<void> | null = null;
   let leaseLost = false;
-  let batchRequestStarted = false;
 
   const abortController = new AbortController();
   const getHeartbeatPromise = (): Promise<void> | null =>
@@ -388,8 +387,6 @@ Deno.serve(async (request: Request) => {
           heartbeatPromise = null;
         });
     }, HEARTBEAT_MS);
-
-    batchRequestStarted = true;
 
     const result = await executeAvailabilityBatch(
       supabaseUrl,
@@ -476,7 +473,7 @@ Deno.serve(async (request: Request) => {
       await pendingHeartbeat.catch(() => undefined);
     }
 
-    if (claimed && !leaseLost && !batchRequestStarted) {
+    if (claimed && !leaseLost) {
       await releaseScheduler(client, owner);
     }
   }

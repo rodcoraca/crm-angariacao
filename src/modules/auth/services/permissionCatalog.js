@@ -2,6 +2,42 @@ export const STANDARD_ACTIONS = ["view", "create", "edit", "delete"];
 
 const MODULE_GROUPS = [
   {
+    key: "marketing",
+    label: "Marketing",
+    groups: [
+      {
+        key: "visao_geral",
+        label: "Visão Geral",
+        base: "marketing",
+        actions: ["view"]
+      },
+      {
+        key: "campanhas",
+        label: "Campanhas",
+        base: "marketing.campaigns",
+        actions: ["view"]
+      },
+      {
+        key: "plataformas",
+        label: "Plataformas",
+        base: "marketing.platforms",
+        actions: ["view"]
+      },
+      {
+        key: "leads",
+        label: "Leads de Marketing",
+        base: "marketing.leads",
+        actions: ["view"]
+      },
+      {
+        key: "desempenho",
+        label: "Desempenho",
+        base: "marketing.performance",
+        actions: ["view"]
+      }
+    ]
+  },
+  {
     key: "crm",
     label: "CRM",
     groups: [

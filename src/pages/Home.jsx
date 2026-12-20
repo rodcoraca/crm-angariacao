@@ -150,7 +150,13 @@ function AgendaItems({ items, onOpenLead, onCompleteReminder, completingReminder
         const content = (
           <>
             <div className="cockpit-agenda-item__time">{item.hora}</div>
-            <div className="cockpit-agenda-item__type">{item.tipoAgenda === "lembrete" ? "🔔 Lembrete" : "📅 Visita"}</div>
+            <div className="cockpit-agenda-item__type">
+              {item.tipoAgenda === "lembrete"
+                ? "🔔 Lembrete"
+                : item.tipoAgenda === "alerta_atribuicao"
+                  ? "🔔 Nova lead atribuída"
+                  : "📅 Visita"}
+            </div>
             <strong className="cockpit-agenda-item__title">{item.nome}</strong>
             <span className="cockpit-agenda-item__client">{item.informacaoCurta}</span>
           </>
@@ -161,7 +167,7 @@ function AgendaItems({ items, onOpenLead, onCompleteReminder, completingReminder
             <Tooltip key={item.id} content={item.tooltip} placement="top">
               <button
                 type="button"
-                className="cockpit-agenda-item"
+                className={`cockpit-agenda-item${item.tipoAgenda === "alerta_atribuicao" ? " cockpit-agenda-item--activity" : ""}`}
                 onClick={() => onOpenLead?.(item.leadId)}
                 disabled={!onOpenLead}
               >
@@ -388,6 +394,15 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
   }, [refreshAgenda]);
 
   useEffect(() => {
+    const handleAlertViewed = () => {
+      refreshAgenda();
+    };
+
+    window.addEventListener("osflow:agenda-alert-viewed", handleAlertViewed);
+    return () => window.removeEventListener("osflow:agenda-alert-viewed", handleAlertViewed);
+  }, [refreshAgenda]);
+
+  useEffect(() => {
     agendaItems.filter((item) => lembreteDevido(item)).forEach((item) => {
       const key = `${item.leadId}:${item.dataLembrete}:${item.horaLembrete}`;
       if (lembretesDisparadosSessao.has(key)) return;
@@ -428,8 +443,15 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
   } = useCockpitRisk();
   const { data: produtividade } = useCockpitProductivity(produtividadeBase);
   const agendaItemsVisiveis = useMemo(
-    () => agendaItems.filter((item) => item.tipoAgenda !== "lembrete" || !lembretesConcluidosIds.has(item.leadId)),
+    () => agendaItems.filter((item) =>
+      item.tipoAgenda === "alerta_atribuicao"
+      || item.tipoAgenda !== "lembrete"
+      || !lembretesConcluidosIds.has(item.leadId)
+    ),
     [agendaItems, lembretesConcluidosIds]
+  );
+  const temPendenciasAgenda = agendaItemsVisiveis.some((item) =>
+    item.tipoAgenda === "lembrete" || item.tipoAgenda === "alerta_atribuicao"
   );
   const futureAgendaGroups = useMemo(() => {
     const groups = new Map();
@@ -464,7 +486,7 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
         variacao={isCarteira ? variacaoCarteira : kpi.variacao}
         icone={kpi.icone}
         cor={kpi.cor}
-        className={`cockpit-kpi-card${isCarteira ? " cockpit-kpi-card--carteira" : ""}`}
+        className={`cockpit-kpi-card os-cockpit-card${isCarteira ? " cockpit-kpi-card--carteira" : ""}`}
         role={targetView ? "link" : undefined}
         tabIndex={targetView ? 0 : undefined}
         aria-label={targetView ? `Abrir ${kpi.titulo}` : undefined}
@@ -770,9 +792,9 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
         "--cockpit-background": theme.colors.background,
         "--cockpit-surface": theme.colors.surface,
         "--cockpit-surface-soft": theme.colors.surfaceSoft,
-        "--cockpit-border": theme.colors.border,
-        "--cockpit-text": theme.colors.text,
-        "--cockpit-muted": theme.colors.muted,
+        "--cockpit-border": "#101820",
+        "--cockpit-text": "#101820",
+        "--cockpit-muted": "#101820",
         "--cockpit-primary": theme.colors.primary,
         "--cockpit-success": theme.colors.success,
         "--cockpit-warning": theme.colors.warning,
@@ -789,7 +811,7 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
             <h1 className="cockpit-page-title cockpit-page-title--compact">Cockpit</h1>
           </div>
 
-          <div className="cockpit-company-chip">
+          <div className="cockpit-company-chip os-toolbar-field">
             <span className="cockpit-company-chip__label">Empresa</span>
             <strong className="cockpit-company-chip__value">{empresaSelecionada}</strong>
           </div>
@@ -859,7 +881,9 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
           </div>
 
           <button type="button" className="cockpit-icon-button cockpit-icon-button--accent" aria-label="Lembretes de hoje">
-            🔔 {agendaItemsVisiveis.filter((item) => item.tipoAgenda === "lembrete").length}
+            🔔 {agendaItemsVisiveis.filter((item) =>
+              item.tipoAgenda === "lembrete" || item.tipoAgenda === "alerta_atribuicao"
+            ).length}
           </button>
 
           <div className="cockpit-avatar" title={nomeUtilizador || user?.email || "Utilizador autenticado"}>
@@ -882,7 +906,7 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
       </section>
 
       <section className="cockpit-grid-12">
-        <Card className="cockpit-panel cockpit-panel--pipeline cockpit-pipeline-panel" style={{ gridColumn: "span 8", padding: "16px", borderRadius: "12px", height: "100%" }}>
+        <Card className="cockpit-panel os-cockpit-card cockpit-panel--pipeline cockpit-pipeline-panel" style={{ gridColumn: "span 8", padding: "16px", borderRadius: "12px", height: "100%" }}>
           <div className="cockpit-panel__header">
             <div>
               <h2 className="cockpit-panel__title">Pipeline comercial</h2>
@@ -922,17 +946,26 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
         </Card>
 
         <div className="cockpit-right-column">
-        <section className="cockpit-postit-panel cockpit-agenda-panel" aria-label="Agenda de hoje">
+        <section
+          className={`cockpit-postit-panel os-cockpit-card cockpit-agenda-panel${temPendenciasAgenda ? " cockpit-agenda-panel--pending" : ""}`}
+          aria-label="Agenda de hoje"
+        >
           <div className="cockpit-panel__header">
             <div>
               <h2 className="cockpit-panel__title">Agenda de hoje</h2>
-              <p className="cockpit-panel__subtitle">Lembretes do dia com leitura imediata.</p>
+              <p className="cockpit-panel__subtitle">Lembretes do dia e novas leads atribuídas.</p>
             </div>
-            <Badge variant="primary">{agendaItemsVisiveis.filter((item) => item.tipoAgenda === "lembrete").length || 0}</Badge>
+            <Badge variant="primary">{agendaItemsVisiveis.filter((item) =>
+              item.tipoAgenda === "lembrete" || item.tipoAgenda === "alerta_atribuicao"
+            ).length || 0}</Badge>
           </div>
-          {agendaItemsVisiveis.some((item) => item.tipoAgenda === "lembrete") ? (
+          {agendaItemsVisiveis.some((item) =>
+            item.tipoAgenda === "lembrete" || item.tipoAgenda === "alerta_atribuicao"
+          ) ? (
             <AgendaItems
-              items={agendaItemsVisiveis.filter((item) => item.tipoAgenda === "lembrete")}
+              items={agendaItemsVisiveis.filter((item) =>
+                item.tipoAgenda === "lembrete" || item.tipoAgenda === "alerta_atribuicao"
+              )}
               onOpenLead={onOpenLead}
               onCompleteReminder={concluirLembreteAgenda}
               completingReminderIds={lembretesAConcluirIds}
@@ -948,7 +981,7 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
           </div>
         </div> : null}
 
-        <section className="cockpit-postit-panel cockpit-postit-section" aria-label="Post-it">
+        <section className="cockpit-postit-panel os-cockpit-card cockpit-postit-section" aria-label="Post-it">
           <div className="cockpit-panel__header">
             <div>
               <h2 className="cockpit-panel__title">Post-it</h2>
@@ -1012,7 +1045,7 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
         </Modal>
         </div>
 
-        <Card className="cockpit-panel cockpit-radar-panel" style={{ gridColumn: "span 8", padding: "16px", borderRadius: "12px", height: "100%" }}>
+        <Card className="cockpit-panel os-cockpit-card cockpit-radar-panel" style={{ gridColumn: "span 8", padding: "16px", borderRadius: "12px", height: "100%" }}>
           <div className="cockpit-panel__header">
             <div>
               <h2 className="cockpit-panel__title">Radar comercial</h2>
@@ -1044,7 +1077,7 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
           </div>
         </Card>
 
-        <Card className="cockpit-panel" style={{ gridColumn: "span 6", padding: "16px", borderRadius: "12px", height: "100%" }}>
+        <Card className="cockpit-panel os-cockpit-card" style={{ gridColumn: "span 6", padding: "16px", borderRadius: "12px", height: "100%" }}>
           <div className="cockpit-panel__header">
             <div>
               <h2 className="cockpit-panel__title">Alertas</h2>
@@ -1101,7 +1134,7 @@ export default function Home({ user, onOpenSearchResult = null, onOpenLead = nul
           ) : null}
         </Card>
 
-        <Card className="cockpit-panel" style={{ gridColumn: "span 6", padding: "16px", borderRadius: "12px", height: "100%" }}>
+        <Card className="cockpit-panel os-cockpit-card" style={{ gridColumn: "span 6", padding: "16px", borderRadius: "12px", height: "100%" }}>
           <div className="cockpit-panel__header">
             <div>
               <h2 className="cockpit-panel__title">Objetivos</h2>

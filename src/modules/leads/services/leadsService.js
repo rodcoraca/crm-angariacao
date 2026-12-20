@@ -7,12 +7,11 @@ import {
   fetchLeadByTelefoneExcludingId,
   fetchLeadsByTipo,
   fetchProviderLeadByCrmLeadId,
-  insertLead,
   updateLeadById
 } from "../repositories/leadsRepository";
 import { fetchLeadLembreteAtivo } from "../repositories/leadLembretesRepository";
 import { resolverContratoIdentidade } from "../utils/identityContract";
-import { canManageLead, canTransferLead } from "./leadPermissionService";
+import { canManageLead } from "./leadPermissionService";
 import {
   alterarLeadLembrete,
   carregarHistoricoLeadLembretes,
@@ -29,6 +28,27 @@ import {
   mergeRadarLeadMetadataIntoObservation,
   removeRadarLeadMetadataFromObservation
 } from "../../radar/contracts/radarLeadMetadata";
+import { supabase } from "../../../supabase";
+
+async function enviarNotificacaoLeadAtribuida({
+  leadId,
+  alertId,
+  responsavelId
+}) {
+  if (!leadId || !alertId || !responsavelId) return;
+
+  try {
+    await supabase.functions?.invoke("send-lead-assignment-email", {
+      body: {
+        leadId,
+        alertId,
+        responsavelId
+      }
+    });
+  } catch (notificationError) {
+    console.warn("[LeadAssignment] Falha ao solicitar e-mail:", notificationError);
+  }
+}
 
 export function calcularDataLembrete(opcao, dataPersonalizada, hoje = new Date()) {
   if (opcao === "personalizada") return dataPersonalizada || "";
@@ -279,7 +299,16 @@ export async function verificarLeadExistente(telefone) {
   return { lead: data || null, error: null };
 }
 
-export async function salvarLeadFluxo({ nome, telefone, tipo, origem, observacao, user, auditDetails = {} }) {
+export async function salvarLeadFluxo({
+  nome,
+  telefone,
+  tipo,
+  origem,
+  observacao,
+  user,
+  agente_id = undefined,
+  auditDetails = {}
+}) {
   const telefoneNormalizado = normalizarTelefone(telefone);
   const hasPhone = Boolean(telefoneNormalizado);
 
@@ -313,34 +342,77 @@ export async function salvarLeadFluxo({ nome, telefone, tipo, origem, observacao
     origem,
     observacoes: observacao,
     status: "novo",
-    agente_id: contrato.responsavelId,
+    agente_id: agente_id === undefined ? contrato.responsavelId : agente_id,
     empresa_id: empresaId,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
 
   try {
-    const mutationResult = await auditMutation(
-      "create",
-      () => executarMutacaoComErro(() => insertLead(payload)),
-      (result) => criarContextoAuditoriaLeads({
-        user,
-        leadId: result?.data?.id || null,
-        eventType: "create",
-        action: "criar_lead",
-        details: {
+    const { data, error } = await supabase.rpc(
+      "create_lead_with_initial_assignment",
+      {
+        p_nome: payload.nome,
+        p_telefone: payload.telefone,
+        p_telefone_nao_disponivel: payload.telefone_nao_disponivel,
+        p_tipo: payload.tipo,
+        p_origem: payload.origem,
+        p_observacoes: payload.observacoes,
+        p_status: payload.status,
+        p_responsavel_id: payload.agente_id,
+        p_audit_details: {
           mutation: "lead_create",
           payload: {
             tipo,
             origem,
-            agente_id: contrato.responsavelId
+            agente_id: payload.agente_id
           },
           ...auditDetails
         }
-      })
+      }
     );
 
-    return { error: null, duplicateLead: null, id: mutationResult?.data?.id || null };
+    if (error) {
+      return { error };
+    }
+
+    if (data?.status === "duplicate") {
+      const duplicateLead = await fetchLeadById(data.lead_id, empresaId);
+      return {
+        error: duplicateLead.error,
+        duplicateLead: duplicateLead.data || null,
+        id: null
+      };
+    }
+
+    if (data?.status === "error") {
+      const messages = {
+        lead_required: "Informe o nome da lead.",
+        unauthorized: "Perfil não autorizado.",
+        permission_denied: "Não possui permissões para criar esta lead.",
+        responsavel_invalido: "Responsável inválido, inativo ou de outra empresa."
+      };
+      return { error: new Error(messages[data.code] || "Não foi possível criar a Lead.") };
+    }
+
+    if (data?.status !== "registered") {
+      return { error: new Error("Não foi possível confirmar a criação da Lead.") };
+    }
+
+    const leadId = data.lead_id || null;
+    if (!leadId) {
+      return { error: new Error("Não foi possível obter o ID da Lead criada.") };
+    }
+
+    if (data.alert_id && data.responsavel_id) {
+      await enviarNotificacaoLeadAtribuida({
+        leadId,
+        alertId: data.alert_id,
+        responsavelId: data.responsavel_id
+      });
+    }
+
+    return { error: null, duplicateLead: null, id: leadId };
   } catch (error) {
     return { error };
   }
@@ -540,36 +612,47 @@ export async function transferirLead({ leadId, agenteId, user, origem = "FichaLe
       return { error: buildMissingEmpresaError() };
     }
 
-    const leadAtual = await carregarLeadAutorizada(leadId, empresaId, user, canTransferLead);
     const novoResponsavelId = agenteId || null;
-
-    if ((leadAtual.agente_id || null) === novoResponsavelId) {
-      return { error: null, data: leadAtual };
-    }
-
-    const contrato = resolverContratoIdentidade(user);
-    const contexto = criarContextoAuditoriaLeads({
-      user,
-      leadId,
-      eventType: "lead.transfer",
-      action: "transferir_responsavel_lead",
-      details: {
-        mutation: "lead_transfer",
-        origem,
-        lead: leadId,
-        responsavelAnterior: leadAtual.agente_id || null,
-        novoResponsavel: novoResponsavelId,
-        utilizadorExecutor: contrato.responsavelId,
-        empresa: empresaId
-      }
+    const { data, error } = await supabase.rpc("transfer_lead_assignment", {
+      p_lead_id: leadId,
+      p_novo_agente_id: novoResponsavelId,
+      p_origem: origem
     });
 
-    const result = await auditMutation("lead.transfer", () => executarMutacaoComErro(() => updateLeadById(leadId, {
-      agente_id: novoResponsavelId,
-      updated_at: new Date().toISOString()
-    }, empresaId)), contexto);
+    if (error) {
+      return { error };
+    }
 
-    return { error: null, data: result?.data || null };
+    if (data?.status === "error") {
+      const messages = {
+        unauthorized: "Perfil não autorizado.",
+        lead_not_found: "Lead não encontrada.",
+        permission_denied: "Não possui permissões para alterar esta Lead.",
+        responsavel_required: "Selecione o novo responsável.",
+        responsavel_invalido: "Responsável inválido, inativo ou de outra empresa."
+      };
+      return { error: new Error(messages[data.code] || "Não foi possível transferir a Lead.") };
+    }
+
+    if (data?.status === "unchanged") {
+      const leadAtual = await fetchLeadById(leadId, empresaId);
+      return { error: leadAtual.error, data: leadAtual.data || null };
+    }
+
+    const leadAtual = await fetchLeadById(leadId, empresaId);
+    if (leadAtual.error) {
+      return { error: leadAtual.error };
+    }
+
+    if (data?.status === "transferred" && data.alert_id) {
+      await enviarNotificacaoLeadAtribuida({
+        leadId,
+        alertId: data.alert_id,
+        responsavelId: data.novoResponsavel
+      });
+    }
+
+    return { error: null, data: leadAtual.data || null };
   } catch (error) {
     return { error };
   }

@@ -267,6 +267,96 @@ describe("executeProviderSync normalized contract", () => {
     expect(insertedRows).toEqual([]);
   });
 
+  it("refreshes the price of an existing listing so the database can record price changes", async () => {
+    const priceUpdates = [];
+    const junctionRows = [];
+    const supabaseClient = {
+      from(table) {
+        if (table === "provider_leads") {
+          return {
+            select() { return this; },
+            eq() { return this; },
+            in() {
+              return Promise.resolve({
+                data: [{ id: "lead-existing-price", external_id: "OLX-PRICE-1" }],
+                error: null
+              });
+            },
+            update(values) {
+              priceUpdates.push(values);
+              return {
+                eq: async () => ({ data: null, error: null })
+              };
+            }
+          };
+        }
+        if (table === "empresa_provider_listings") {
+          return {
+            upsert(rows) {
+              junctionRows.push(...rows);
+              return Promise.resolve({ error: null });
+            }
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      }
+    };
+
+    const result = await executeProviderSync({
+      providerName: "olx",
+      empresaId: "empresa-1",
+      listings: [baseListing("OLX-PRICE-1", { price: 219000 })],
+      fetchedAt: "2026-09-17T12:00:00.000Z",
+      supabaseClient,
+      allowListingsWithoutCreatedAtFirst: true
+    });
+
+    expect(result.created).toBe(0);
+    expect(result.skipped).toBe(1);
+    expect(result.errors).toEqual([]);
+    expect(priceUpdates).toEqual([{ price: 219000 }]);
+    expect(junctionRows).toHaveLength(1);
+  });
+
+  it("does not overwrite an existing price when the provider omits it", async () => {
+    const priceUpdates = [];
+    const supabaseClient = {
+      from(table) {
+        if (table === "provider_leads") {
+          return {
+            select() { return this; },
+            eq() { return this; },
+            in() {
+              return Promise.resolve({
+                data: [{ id: "lead-existing-price", external_id: "OLX-PRICE-2" }],
+                error: null
+              });
+            },
+            update(values) {
+              priceUpdates.push(values);
+              return { eq: async () => ({ data: null, error: null }) };
+            }
+          };
+        }
+        if (table === "empresa_provider_listings") {
+          return { upsert: async () => ({ error: null }) };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      }
+    };
+
+    await executeProviderSync({
+      providerName: "olx",
+      empresaId: "empresa-1",
+      listings: [baseListing("OLX-PRICE-2", { price: null })],
+      fetchedAt: "2026-09-17T12:00:00.000Z",
+      supabaseClient,
+      allowListingsWithoutCreatedAtFirst: true
+    });
+
+    expect(priceUpdates).toEqual([]);
+  });
+
   it("reuses a globally existing listing created by another company", async () => {
     const insertedRows = [];
     const junctionRows = [];

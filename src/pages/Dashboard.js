@@ -220,6 +220,18 @@ export default function Dashboard({ onAbrirLead, user }) {
       )
     },
     {
+      key: "origem",
+      title: "Origem",
+      render: (lead) => (
+        <span
+          style={{ ...styles.td, ...styles.clickableCell }}
+          {...getInteractiveCellProps(lead)}
+        >
+          {lead.origem || "—"}
+        </span>
+      )
+    },
+    {
       key: "agente_id",
       title: "Agente",
       render: (lead) => (

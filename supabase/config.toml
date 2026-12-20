@@ -453,3 +453,13 @@ entrypoint = "./functions/login-by-username/index.ts"
 enabled = true
 verify_jwt = false
 entrypoint = "./functions/repair-imovirtual-location-scheduler/index.ts"
+
+[functions.meta-oauth-start]
+enabled = true
+verify_jwt = true
+entrypoint = "./functions/meta-oauth-start/index.ts"
+
+[functions.meta-oauth-callback]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/meta-oauth-callback/index.ts"

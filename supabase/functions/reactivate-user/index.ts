@@ -146,22 +146,58 @@ async function hasUsersEditPermission(
 ) {
   const { data: operatorProfile, error: operatorError } = await adminClient
     .from("usuarios")
-    .select("id")
+    .select("id,empresa_id,ativo,account_status")
     .eq("auth_user_id", operatorId)
-    .eq("empresa_id", empresaId)
     .maybeSingle();
 
-  if (operatorError || !operatorProfile) return false;
+  if (
+    operatorError ||
+    !operatorProfile ||
+    operatorProfile.ativo !== true ||
+    String(operatorProfile.account_status || "").trim().toLowerCase() !== "active"
+  ) {
+    return false;
+  }
 
   const { data: roleRows, error: roleError } = await adminClient
     .from("user_roles")
-    .select("role_id,empresa_id")
+    .select("role_id,empresa_id,roles!inner(code,is_active)")
     .eq("user_id", operatorId)
     .or(`empresa_id.is.null,empresa_id.eq.${empresaId}`);
 
   if (roleError) throw roleError;
 
-  const roleIds = (roleRows || []).map((row) => row.role_id).filter(Boolean);
+  const applicableRoles = (roleRows || [])
+    .filter((row: any) => row.roles?.is_active !== false && row.roles?.code)
+    .filter((row: any) =>
+      row.empresa_id === null
+      || String(row.empresa_id || "") === empresaId
+    );
+
+  const hasGlobalAdmin = applicableRoles.some((row: any) =>
+    String(row.roles?.code || "").trim().toUpperCase() === "ADMIN"
+    && row.empresa_id === null
+  );
+  if (hasGlobalAdmin) {
+    return true;
+  }
+
+  const isCompanyAdmin =
+    String(operatorProfile.empresa_id || "") === empresaId
+    && applicableRoles.some((row: any) =>
+      String(row.roles?.code || "").trim().toUpperCase() === "ADMIN"
+    );
+  if (isCompanyAdmin) {
+    return true;
+  }
+
+  if (String(operatorProfile.empresa_id || "") !== empresaId) {
+    return false;
+  }
+
+  const roleIds = applicableRoles
+    .map((row: { role_id?: string }) => row.role_id)
+    .filter(Boolean);
   if (!roleIds.length) return false;
 
   const { data: permissionRows, error: permissionError } = await adminClient

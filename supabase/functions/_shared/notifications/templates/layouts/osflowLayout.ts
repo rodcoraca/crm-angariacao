@@ -4,10 +4,11 @@ type OsflowLayoutPayload = {
   children: string;
 };
 
-const OSFLOW_PRIMARY = "#0d2c4d";
-const OSFLOW_BACKGROUND = "#f5f7fa";
+const OSFLOW_PRIMARY = "#ea6a16";
+const OSFLOW_PRIMARY_DARK = "#c94f0c";
+const OSFLOW_BACKGROUND = "#faf8f5";
+const OSFLOW_LOGO = "https://osflow.pt/logo-email.png";
 const OSFLOW_WEBSITE = "https://osflow.pt";
-const OSFLOW_EMAIL = "comercial@osflow.pt";
 const OSFLOW_HEADLINE = "Menos tempo a gerir.<br />Mais tempo a vender.";
 
 export function buildOsflowEmailLayout({
@@ -26,7 +27,8 @@ export function buildOsflowEmailLayout({
       @media only screen and (max-width: 640px) {
         .osflow-card { width: 100% !important; border-radius: 0 !important; }
         .osflow-content { padding: 28px 22px !important; }
-        .osflow-header { padding: 30px 22px !important; }
+        .osflow-header { padding: 12px 22px 10px !important; }
+        .osflow-logo { width: 120px !important; max-width: 120px !important; }
         .osflow-button { width: 100% !important; }
       }
     </style>
@@ -38,14 +40,12 @@ export function buildOsflowEmailLayout({
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; background:${OSFLOW_BACKGROUND}; margin:0; padding:28px 12px;">
       <tr>
         <td align="center">
-          <table role="presentation" class="osflow-card" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px; max-width:600px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #e6edf3; box-shadow:0 18px 42px rgba(13,44,77,0.12);">
+          <table role="presentation" class="osflow-card" width="600" cellspacing="0" cellpadding="0" border="0" style="width:600px; max-width:600px; background:#ffffff; border-radius:12px; overflow:hidden; border:1px solid #f1dfd2; box-shadow:0 18px 42px rgba(90,54,31,0.10);">
             <tr>
-              <td class="osflow-header" align="center" style="background:${OSFLOW_PRIMARY}; padding:36px 34px 32px;">
-                <div style="font-size:28px; line-height:1; font-weight:700; letter-spacing:0.02em; color:#ffffff; text-align:center;">
-                  OSFlow
-                </div>
-                <div style="width:42px; height:3px; background:#ffffff; opacity:0.5; border-radius:999px; margin:16px auto 14px;"></div>
-                <div style="font-size:16px; line-height:1.45; font-weight:600; color:#e8f2f7; text-align:center;">
+              <td class="osflow-header" align="center" style="background:#fff7ed; padding:14px 34px 12px; border-bottom:2px solid ${OSFLOW_PRIMARY};">
+                <img class="osflow-logo" src="${OSFLOW_LOGO}" width="140" alt="OSFlow" style="display:block; width:140px; max-width:140px; height:auto; border:0; margin:0 auto;" />
+                <div style="width:32px; height:2px; background:${OSFLOW_PRIMARY}; border-radius:999px; margin:8px auto 6px;"></div>
+                <div style="font-size:12px; line-height:1.35; font-weight:600; color:${OSFLOW_PRIMARY_DARK}; text-align:center;">
                   ${OSFLOW_HEADLINE}
                 </div>
               </td>
@@ -56,13 +56,10 @@ export function buildOsflowEmailLayout({
               </td>
             </tr>
             <tr>
-              <td style="padding:28px 42px 34px; background:#f8fafc; border-top:1px solid #e6edf3; text-align:center;">
-                <p style="margin:0 0 8px; font-size:15px; line-height:1.6; font-weight:700; color:${OSFLOW_PRIMARY};">Equipa OSFlow</p>
-                <p style="margin:0 0 16px; font-size:14px; line-height:1.55; color:#526173; font-weight:600;">Menos tempo a gerir.<br />Mais tempo a vender.</p>
-                <p style="margin:0 0 14px; font-size:13px; line-height:1.6; color:#526173;">
-                  <a href="mailto:${OSFLOW_EMAIL}" style="color:${OSFLOW_PRIMARY}; text-decoration:none;">${OSFLOW_EMAIL}</a><br />
-                  <a href="${OSFLOW_WEBSITE}" style="color:${OSFLOW_PRIMARY}; text-decoration:none;">www.osflow.pt</a>
-                </p>
+              <td style="padding:22px 42px 26px; background:#faf8f5; border-top:1px solid #f1dfd2; text-align:center;">
+                <p style="margin:0 0 6px; font-size:13px; line-height:1.5; font-weight:700; color:${OSFLOW_PRIMARY_DARK};">Equipa OSFlow</p>
+                <p style="margin:0 0 10px; font-size:12px; line-height:1.5; color:#6f665f;">Menos tempo a gerir.<br />Mais tempo a vender.</p>
+                <p style="margin:0 0 8px; font-size:12px; line-height:1.5;"><a href="${OSFLOW_WEBSITE}" style="color:${OSFLOW_PRIMARY_DARK}; text-decoration:underline;">osflow.pt</a></p>
                 <p style="margin:0; font-size:12px; line-height:1.5; color:#7b8794;">&copy; OSFlow</p>
               </td>
             </tr>

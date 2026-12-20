@@ -18,6 +18,37 @@ function renderSidebar(initialActiveView = "estoque_np", permissions = { "invent
   );
 }
 
+describe("Sidebar - Marketing", () => {
+  it("apresenta Marketing apenas com marketing.view", () => {
+    renderSidebar("home", { "marketing.view": true });
+    expect(screen.getByRole("button", { name: "Marketing" })).toBeInTheDocument();
+  });
+
+  it("oculta Marketing sem marketing.view", () => {
+    renderSidebar("home", { "crm.view": true });
+    expect(screen.queryByRole("button", { name: "Marketing" })).not.toBeInTheDocument();
+  });
+
+  it("navega para a vista marketing", () => {
+    const setView = jest.fn();
+    render(
+      <ThemeProvider>
+        <Sidebar
+          initialActiveView="home"
+          setView={setView}
+          logout={jest.fn()}
+          collapsed={false}
+          onToggle={jest.fn()}
+          perfil={{ permissoes: { "marketing.view": true } }}
+        />
+      </ThemeProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Marketing" }));
+    expect(setView).toHaveBeenCalledWith("marketing");
+  });
+});
+
 describe("Sidebar - carteira imobiliária", () => {
   it("apresenta Não Publicitados e Empreendimentos como itens independentes", () => {
     renderSidebar();
@@ -75,7 +106,13 @@ describe("Sidebar - carteira imobiliária", () => {
       </ThemeProvider>
     );
 
-    expect(screen.getByRole("button", { name: "Empreendimentos" })).toHaveStyle({ background: "#0E4D64" });
-    expect(screen.getByRole("button", { name: "Não Publicitados" })).not.toHaveStyle({ background: "#0E4D64" });
+    expect(screen.getByRole("button", { name: "Empreendimentos" })).toHaveStyle({
+      background: "#FFF4CE",
+      borderRadius: "8px",
+      boxShadow: "none"
+    });
+    expect(screen.getByRole("button", { name: "Não Publicitados" })).not.toHaveStyle({
+      background: "#FFF4CE"
+    });
   });
 });

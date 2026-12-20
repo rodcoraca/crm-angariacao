@@ -26,21 +26,24 @@ export function mapAgendaLead(lead, config) {
 }
 
 export function mapLembreteLead(lead) {
+  const isAssignmentAlert = lead?.tipo === "atribuicao_lead";
   return {
-    id: `agenda-lembrete-${lead.id}`,
-    tipoAgenda: "lembrete",
-    icone: "🔔",
+    id: isAssignmentAlert ? `agenda-alerta-${lead.id}` : `agenda-lembrete-${lead.id}`,
+    tipoAgenda: isAssignmentAlert ? "alerta_atribuicao" : "lembrete",
+    icone: isAssignmentAlert ? "Nova" : "🔔",
     prioridade: "Media",
     nome: lead.nome || "Lead sem nome",
     telefone: lead.telefone || "Sem telefone",
-    hora: normalizarHora(lead.hora_lembrete),
-    estado: "Lembrete",
-    data: lead.data_lembrete ? formatarDataAcao(lead.data_lembrete) : "",
+    hora: isAssignmentAlert ? "" : normalizarHora(lead.hora_lembrete),
+    estado: isAssignmentAlert ? "Nova lead atribuída" : "Lembrete",
+    data: isAssignmentAlert ? "" : (lead.data_lembrete ? formatarDataAcao(lead.data_lembrete) : ""),
     informacaoCurta: lead.telefone || "",
-    tooltip: [lead.telefone, lead.data_lembrete, normalizarHora(lead.hora_lembrete)].filter(Boolean).join(" · "),
-    dataLembrete: lead.data_lembrete || "",
-    horaLembrete: normalizarHora(lead.hora_lembrete),
-    leadId: lead.id
+    tooltip: isAssignmentAlert
+      ? [lead.telefone, "Nova lead atribuída"].filter(Boolean).join(" · ")
+      : [lead.telefone, lead.data_lembrete, normalizarHora(lead.hora_lembrete)].filter(Boolean).join(" · "),
+    dataLembrete: isAssignmentAlert ? "" : (lead.data_lembrete || ""),
+    horaLembrete: isAssignmentAlert ? "" : normalizarHora(lead.hora_lembrete),
+    leadId: isAssignmentAlert ? (lead.lead_id || lead.id) : lead.id
   };
 }
 

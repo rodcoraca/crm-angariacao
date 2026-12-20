@@ -20,4 +20,5 @@ export type NotificationSendResult = {
   queueId: string | null;
   provider: NotificationProviderName;
   error?: string;
+  alreadyNotified?: boolean;
 };

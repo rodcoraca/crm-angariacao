@@ -4,6 +4,7 @@ import './index.css';
 import App from './App';
 import LandingPage from './pages/LandingPage';
 import IntegrationCallback from './pages/IntegrationCallback';
+import LegalPage, { getLegalRoute } from './pages/LegalPage';
 import { ThemeProvider } from './theme/ThemeContext';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
@@ -23,8 +24,15 @@ const forceLanding =
 const isIntegrationCallbackRoute =
   window.location.pathname === "/integrations/callback";
 
+const legalRoute = getLegalRoute(window.location.pathname);
+
 root.render(
-  isIntegrationCallbackRoute ? (
+  legalRoute ? (
+    <LegalPage
+      document={legalRoute.document}
+      language={legalRoute.language}
+    />
+  ) : isIntegrationCallbackRoute ? (
     <ThemeProvider>
       <IntegrationCallback />
     </ThemeProvider>

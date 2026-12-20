@@ -921,7 +921,7 @@ export async function updateAuthUserEmail({ usuarioId, authUserId, empresaId, em
   return { data: result.data?.data?.user || null, error: null };
 }
 
-export async function alterarPasswordUtilizador({ authUserId, password }) {
+export async function alterarPasswordUtilizador({ authUserId, password, usuarioId = "", empresaId = "" }) {
   const normalizedAuthUserId = normalizeIdentifier(authUserId);
   const normalizedPassword = String(password || "");
 
@@ -950,10 +950,27 @@ export async function alterarPasswordUtilizador({ authUserId, password }) {
     passwordLength: normalizedPassword?.length
   });
 
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const session = sessionData?.session || null;
+  if (sessionError || !session?.access_token) {
+    return {
+      data: null,
+      error: sessionError || {
+        code: "auth_session_missing",
+        message: "Sessão autenticada do Master não encontrada. Volte a iniciar sessão."
+      }
+    };
+  }
+
   const result = await supabase.functions.invoke("change-user-password", {
     body: {
       authUserId: normalizedAuthUserId,
-      password: normalizedPassword
+      password: normalizedPassword,
+      usuarioId: String(usuarioId || "").trim() || undefined,
+      empresaId: String(empresaId || "").trim() || undefined
+    },
+    headers: {
+      Authorization: `Bearer ${session.access_token}`
     }
   });
 

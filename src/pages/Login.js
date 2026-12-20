@@ -456,13 +456,10 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
   }
 
   return (
-    <div style={{ ...styles.container, background: theme.colors.brandGradient }}>
-      <div style={styles.glowOne} />
-      <div style={styles.glowTwo} />
-
-      <Card style={styles.card}>
+    <div className="os-auth-page" style={styles.container}>
+      <Card className="os-auth-card" style={styles.card}>
         <div style={styles.brandWrap}>
-          <img src={logo} alt="OSFlow" style={styles.logo} />
+          <img className="os-auth-logo" src={logo} alt="OSFlow" style={styles.logo} />
         </div>
 
         <div style={styles.headerWrap}>
@@ -473,6 +470,7 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
         {recoveryMode ? (
           <>
             <Input
+              className="os-auth-field"
               style={styles.input}
               type="password"
               placeholder="Nova password"
@@ -489,7 +487,8 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
               onChange={(e) => setConfirmarNovaPassword(e.target.value)}
             />
             <Button
-              variant="secondary"
+              className="os-auth-button-primary"
+              variant="primary"
               style={styles.button}
               onClick={atualizarPasswordRecuperacao}
               loading={isUpdatingPassword}
@@ -501,6 +500,7 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
         ) : !modoBootstrap ? (
           <>
             <Input
+              className="os-auth-field"
               style={styles.input}
               placeholder="Email ou User name"
               value={username}
@@ -509,6 +509,7 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
             />
 
             <Input
+              className="os-auth-field"
               style={styles.input}
               type="password"
               placeholder="Password"
@@ -517,13 +518,14 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
               onChange={(e) => setPassword(e.target.value)}
             />
 
-            <Button variant="secondary" style={styles.button} onClick={login} loading={isAuthenticating} disabled={isAuthenticating}>
+            <Button className="os-auth-button-primary" variant="primary" style={styles.button} onClick={login} loading={isAuthenticating} disabled={isAuthenticating}>
               Entrar
             </Button>
 
             {!accountDisabled ? (
               <>
                 <Button
+                  className="os-auth-button-secondary"
                   variant="ghost"
                   style={styles.secondaryButton}
                   disabled={isAuthenticating || isRecoveringPassword}
@@ -534,6 +536,7 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
                 </Button>
 
                 <Button
+                  className="os-auth-button-secondary"
                   variant="ghost"
                   style={styles.secondaryButton}
                   disabled={isAuthenticating}
@@ -563,24 +566,28 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
         ) : (
           <>
             <Input
+              className="os-auth-field"
               style={styles.input}
               placeholder="Nome"
               value={bootstrapNome}
               onChange={(e) => setBootstrapNome(e.target.value)}
             />
             <Input
+              className="os-auth-field"
               style={styles.input}
               placeholder="Apelido"
               value={bootstrapApelido}
               onChange={(e) => setBootstrapApelido(e.target.value)}
             />
             <Input
+              className="os-auth-field"
               style={styles.input}
               placeholder="Email"
               value={bootstrapEmail}
               onChange={(e) => setBootstrapEmail(e.target.value)}
             />
             <Input
+              className="os-auth-field"
               style={styles.input}
               type="password"
               placeholder="Password (definida no convite)"
@@ -588,18 +595,18 @@ export default function Login({ setUser, onLogin, passwordRecoveryMode = false, 
               onChange={(e) => setBootstrapPassword(e.target.value)}
             />
 
-            <Button variant="primary" style={styles.button} onClick={criarPrimeiroAdmin}>
+            <Button className="os-auth-button-primary" variant="primary" style={styles.button} onClick={criarPrimeiroAdmin}>
               Criar administrador
             </Button>
-            <Button variant="ghost" style={styles.secondaryButton} onClick={() => setModoBootstrap(false)}>
+            <Button className="os-auth-button-secondary" variant="ghost" style={styles.secondaryButton} onClick={() => setModoBootstrap(false)}>
               Voltar ao login
             </Button>
           </>
         )}
 
-        <div style={styles.footer}>
-          <span style={{ opacity: 0.7 }}>© 2026 OSFlow</span>
-          <span style={{ opacity: 0.7 }}>Plataforma imobiliária</span>
+        <div className="os-auth-footer" style={styles.footer}>
+          <span>© 2026 OSFlow</span>
+          <span>Plataforma imobiliária</span>
         </div>
       </Card>
     </div>
@@ -610,31 +617,12 @@ const styles = {
   container: {
     position: "relative",
     height: "100vh",
+    minHeight: "100svh",
     display: "flex",
     justifyContent: "center",
     alignItems: "center",
     padding: "var(--os-page-padding)",
-    overflow: "hidden"
-  },
-
-  glowOne: {
-    position: "absolute",
-    width: "420px",
-    height: "420px",
-    borderRadius: "50%",
-    background: "rgba(255,255,255,0.10)",
-    filter: "blur(16px)",
-    transform: "translate(-220px, -160px)"
-  },
-
-  glowTwo: {
-    position: "absolute",
-    width: "420px",
-    height: "420px",
-    borderRadius: "50%",
-    background: "rgba(22,163,74,0.12)",
-    filter: "blur(18px)",
-    transform: "translate(210px, 170px)"
+    overflow: "auto"
   },
 
   card: {
@@ -645,9 +633,9 @@ const styles = {
     width: "420px",
     maxWidth: "calc(100vw - 32px)",
     textAlign: "center",
-    border: "1px solid rgba(255,255,255,0.28)",
-    background: "rgba(255,255,255,0.96)",
-    boxShadow: "0 22px 60px rgba(10, 31, 48, 0.16)"
+    border: "1px solid #101820",
+    background: "#FFFFFF",
+    boxShadow: "0 10px 30px rgba(16, 24, 32, 0.10)"
   },
 
   brandWrap: {
@@ -663,7 +651,7 @@ const styles = {
     height: "128px",
     objectFit: "contain",
     borderRadius: "22px",
-    boxShadow: "0 12px 28px rgba(14, 77, 100, 0.14)"
+    boxShadow: "none"
   },
 
   headerWrap: {
@@ -685,7 +673,6 @@ const styles = {
 
   input: {
     width: "100%",
-    padding: "var(--os-padding)",
     marginBottom: "15px",
     borderRadius: "14px",
     fontSize: "14px",
@@ -715,8 +702,8 @@ const styles = {
     gap: "12px",
     marginTop: "18px",
     paddingTop: "14px",
-    borderTop: "1px solid rgba(15, 23, 42, 0.08)",
-    color: "#5B6B76",
+    borderTop: "1px solid #101820",
+    color: "#101820",
     fontSize: "12px",
     lineHeight: 1.4
   }

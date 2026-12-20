@@ -2,6 +2,7 @@ import { hasPermission as hasCompatiblePermission } from "./legacyPermissionComp
 
 export const PROTECTED_VIEW_RULES = {
   home: { permission: "crm.view" },
+  marketing: { permission: "marketing.view" },
   radar: { permission: "radar.view" },
   radar_imovirtual: { permission: "radar.view" },
   fluxo: { permission: "crm.view" },

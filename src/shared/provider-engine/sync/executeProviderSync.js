@@ -32,6 +32,19 @@ function toIsoOrNull(value) {
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 }
 
+function toNumericPriceOrNull(value) {
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  if (typeof value === "string") {
+    const normalized = value.trim();
+    if (!normalized || !/^\d+(?:\.\d+)?$/.test(normalized)) return null;
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  }
+  return null;
+}
+
 function toPublishedAtIsoOrNull(value, referenceDate) {
   if (!value || !(referenceDate instanceof Date) || Number.isNaN(referenceDate.getTime())) return null;
 
@@ -244,15 +257,31 @@ export async function executeProviderSync({
 
   // Existing listings are retained as duplicates and still contribute to the junction rows.
   if (existingEntries.length > 0) {
-    const existingTasks = existingEntries.map(({ externalId, providerLeadId }) => async () => ({
-      externalId,
-      providerLeadId
-    }));
+    const existingTasks = existingEntries.map(({ externalId, listing, providerLeadId }) => async () => {
+      const price = toNumericPriceOrNull(listing?.price);
+      let updateError = null;
+
+      // The catalog is global: refresh the observed price for an existing listing.
+      // A database trigger records only real price changes, avoiding duplicate
+      // history rows on routine syncs where the price has not changed.
+      if (price !== null) {
+        const { error } = await supabaseClient
+          .from("provider_leads")
+          .update({ price })
+          .eq("id", providerLeadId);
+        updateError = error || null;
+      }
+
+      return { externalId, providerLeadId, updateError };
+    });
 
     const existingResults = await runConcurrent(existingTasks, CONCURRENCY_LIMIT);
 
-    for (const { externalId, providerLeadId } of existingResults) {
+    for (const { externalId, providerLeadId, updateError } of existingResults) {
       skipped += 1;
+      if (updateError) {
+        errors.push({ externalId, error: `Falha ao atualizar preço: ${updateError.message}` });
+      }
       junctionRows.push({ empresa_id: scopedEmpresaId, provider_lead_id: providerLeadId, first_seen_at: syncStartedAtIso, created_at: junctionNow, updated_at: junctionNow });
     }
   }

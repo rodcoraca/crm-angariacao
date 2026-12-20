@@ -1,6 +1,7 @@
 import {
   checkLoginAccountStatus,
   createAuthUserFromAdminFlow,
+  alterarPasswordUtilizador,
   markUserAccountActive,
   reconcilePendingActivation,
   sendAccountActivationInvite
@@ -76,6 +77,29 @@ describe("activation completion", () => {
     })).resolves.toEqual(expect.objectContaining({ error: null }));
 
     expect(supabase.functions.invoke).toHaveBeenCalledWith("send-user-invite", expect.objectContaining({
+      headers: { Authorization: "Bearer master-access-token" }
+    }));
+  });
+
+  test("sends the authenticated bearer token for administrative password changes", async () => {
+    const { supabase } = require("../../../supabase.js");
+    supabase.functions.invoke.mockResolvedValue({
+      data: { success: true, data: { userId: "auth-user-1" } },
+      error: null
+    });
+
+    await expect(alterarPasswordUtilizador({
+      authUserId: "auth-user-1",
+      password: "Password1!",
+      usuarioId: "profile-1",
+      empresaId: "empresa-1"
+    })).resolves.toEqual(expect.objectContaining({ error: null }));
+
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("change-user-password", expect.objectContaining({
+      body: expect.objectContaining({
+        authUserId: "auth-user-1",
+        empresaId: "empresa-1"
+      }),
       headers: { Authorization: "Bearer master-access-token" }
     }));
   });

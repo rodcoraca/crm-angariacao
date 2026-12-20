@@ -327,6 +327,13 @@ export default function LandingPage() {
         throw new Error(data?.message || "Não foi possível enviar o pedido de demonstração.");
       }
 
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: "generate_lead",
+        form_name: "pedido_demonstracao",
+        form_location: "osflow_website",
+      });
+
       setContactForm(initialContactForm);
       setTouchedFields({});
       setSubmitAttempted(false);
@@ -739,8 +746,9 @@ export default function LandingPage() {
           </div>
 
           <nav aria-label="Links institucionais" className="lp-footer-links">
-            <a href="/politica-privacidade">Política de Privacidade</a>
+            <a href="/privacidade">Política de Privacidade</a>
             <a href="/termos">Termos de Utilização</a>
+            <a href="/eliminacao-de-dados">Eliminação de Dados</a>
             <a href={APP_URL}>Entrar no CRM</a>
             <a href="https://www.linkedin.com/company/osflow" target="_blank" rel="noreferrer">
               LinkedIn

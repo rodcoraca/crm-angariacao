@@ -34,6 +34,12 @@ jest.mock("../../audit/services", () => ({
   auditMutation: jest.fn((eventType, execute) => execute())
 }));
 
+jest.mock("../../../supabase", () => ({
+  supabase: {
+    rpc: jest.fn()
+  }
+}));
+
 jest.mock("./leadPermissionService", () => ({
   canManageLead: jest.fn(() => true),
   canTransferLead: jest.fn(() => true)
@@ -53,6 +59,7 @@ const { carregarAgentesParaFicha } = require("./agentService");
 const { auditMutation } = require("../../audit/services");
 const { canManageLead } = require("./leadPermissionService");
 const { carregarFichaLead, salvarFichaLead, salvarLeadFluxo } = require("./leadsService");
+const { supabase } = require("../../../supabase");
 const FichaLead = require("../../../FichaLead").default;
 const React = require("react");
 const { render, screen, fireEvent, waitFor } = require("@testing-library/react");
@@ -115,6 +122,10 @@ describe("leadsService phone-unavailable save flow", () => {
     fetchProviderLeadByCrmLeadId.mockResolvedValue({ data: null, error: null });
     insertLead.mockResolvedValue({ data: { id: "lead-created" }, error: null });
     updateLeadById.mockResolvedValue({ data: { id: "lead-1" }, error: null });
+    supabase.rpc.mockResolvedValue({
+      data: { status: "registered", lead_id: "lead-created", responsavel_id: "user-1" },
+      error: null
+    });
   });
 
   test("saves a valid normalized phone with the unavailable flag false", async () => {
@@ -295,10 +306,13 @@ describe("leadsService phone-unavailable save flow", () => {
     });
 
     expect(result.error).toBeNull();
-    expect(insertLead).toHaveBeenCalledWith(expect.objectContaining({
-      telefone: null,
-      telefone_nao_disponivel: false
-    }));
+    expect(supabase.rpc).toHaveBeenCalledWith(
+      "create_lead_with_initial_assignment",
+      expect.objectContaining({
+        p_telefone: null,
+        p_telefone_nao_disponivel: false
+      })
+    );
   });
 
   describe("FichaLead phone checkbox", () => {

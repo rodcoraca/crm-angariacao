@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js";
 import { NotificationService } from "./NotificationService.ts";
+import { buildOsflowEmailLayout } from "./templates/layouts/osflowLayout.ts";
 
 type ScheduleType = "servico" | "plantao";
 
@@ -72,7 +73,24 @@ function weekday(value: string) {
 }
 
 function layout(title: string, period: string, rows: string) {
-  return `<!doctype html><html lang="pt"><body style="margin:0;background:#f4f6f8;color:#17202a;font-family:Arial,sans-serif;padding:32px"><main style="max-width:760px;margin:0 auto;background:#fff;border:1px solid #dce2e8;padding:32px"><div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#5c6b73">OSFlow</div><h1 style="margin:12px 0 6px;font-size:26px">${escapeHtml(title)}</h1><p style="margin:0 0 24px;color:#5c6b73">Período: ${escapeHtml(period)}</p><table style="width:100%;border-collapse:collapse"><thead><tr style="background:#eef2f5"><th style="padding:12px;text-align:left">Data</th><th style="padding:12px;text-align:left">Comercial</th></tr></thead><tbody>${rows}</tbody></table><p style="margin:24px 0 0;color:#7a8790;font-size:12px">Esta mensagem corresponde à versão publicada da escala.</p></main></body></html>`;
+  return buildOsflowEmailLayout({
+    title,
+    preheader: "Versão publicada da escala OSFlow.",
+    children: `
+      <h1 style="margin:0 0 14px; font-size:22px; line-height:1.25; color:#ea6a16; font-weight:700;">${escapeHtml(title)}</h1>
+      <p style="margin:0 0 20px; font-size:14px; line-height:1.6; color:#526173;">Período: ${escapeHtml(period)}</p>
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="width:100%; border-collapse:separate; border-spacing:0; background:#fffaf5; border:1px solid #f1dfd2; border-radius:10px; overflow:hidden;">
+        <thead>
+          <tr style="background:#fff1e6;">
+            <th style="padding:12px; text-align:left; color:#c94f0c; font-size:13px;">Data</th>
+            <th style="padding:12px; text-align:left; color:#c94f0c; font-size:13px;">Comercial</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <p style="margin:20px 0 0; color:#526173; font-size:12px; line-height:1.5;">Esta mensagem corresponde à versão publicada da escala.</p>
+    `
+  });
 }
 
 function row(data: string, name: string, extra = "") {

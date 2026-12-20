@@ -1,4 +1,5 @@
 import {
+  queryAgendaAlertasAtribuicao,
   queryAgendaLembretesFuturos,
   queryAgendaLembretesHoje,
   queryCountEmpreendimentos,
@@ -44,6 +45,32 @@ describe("queryAgendaLembretesHoje", () => {
 
     expect(mockQuery.eq).toHaveBeenCalledWith("criado_por", "usuario-b");
     expect(mockQuery.eq).not.toHaveBeenCalledWith("criado_por", "usuario-a");
+  });
+
+  it("filtra lembretes convencionais pelo tipo", () => {
+    queryAgendaLembretesHoje("id,lead_id,tipo", "2026-09-17", 5, "empresa-1", "usuario-a");
+
+    expect(mockQuery.eq).toHaveBeenCalledWith("tipo", "lembrete");
+  });
+});
+
+describe("queryAgendaAlertasAtribuicao", () => {
+  beforeEach(() => {
+    mockQuery.select.mockClear().mockImplementation(function select() { return this; });
+    mockQuery.eq.mockClear().mockImplementation(function eq() { return this; });
+    mockQuery.order.mockClear().mockImplementation(function order() { return this; });
+    mockQuery.limit.mockClear().mockImplementation(function limit() { return this; });
+    supabase.from.mockClear();
+    supabase.from.mockReturnValue(mockQuery);
+  });
+
+  it("consulta alertas ativos do utilizador e da empresa independentemente da data", () => {
+    queryAgendaAlertasAtribuicao("id,lead_id,tipo", null, "empresa-1", "usuario-a");
+
+    expect(mockQuery.eq).toHaveBeenCalledWith("estado", "ativo");
+    expect(mockQuery.eq).toHaveBeenCalledWith("tipo", "atribuicao_lead");
+    expect(mockQuery.eq).toHaveBeenCalledWith("empresa_id", "empresa-1");
+    expect(mockQuery.eq).toHaveBeenCalledWith("criado_por", "usuario-a");
   });
 });
 

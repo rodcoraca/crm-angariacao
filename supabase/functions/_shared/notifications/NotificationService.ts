@@ -109,14 +109,15 @@ async function updateQueueStatus(
   adminClient: SupabaseAdminClient,
   queueId: string,
   status: NotificationStatus,
-  error: string | null
+  error: string | null,
+  attempts = 1
 ) {
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = {
     status,
     updated_at: now,
     error,
-    attempts: 1
+    attempts
   };
 
   if (status === "sent") {
@@ -163,6 +164,10 @@ export class NotificationService {
 
     const providerName = payload.provider || DEFAULT_PROVIDER;
     let queueId: string | null = null;
+    let queueAttempts = 1;
+    const alertId = payload.metadata?.alertId
+      ? String(payload.metadata.alertId).trim()
+      : "";
 
     try {
       console.log("[Notification] BEFORE ADMIN");
@@ -183,6 +188,66 @@ export class NotificationService {
       console.log("[Notification] AFTER ADMIN");
       const now = new Date().toISOString();
 
+      if (alertId && payload.type === "lead_assignment_email") {
+        const { data: existingRow, error: existingError } = await adminClient
+          .from("notification_queue")
+          .select("id,status,attempts")
+          .eq("type", "lead_assignment_email")
+          .filter("metadata->>alertId", "eq", alertId)
+          .maybeSingle();
+
+        if (existingError) {
+          return {
+            ok: false,
+            queueId: null,
+            provider: providerName,
+            error: existingError.message || "dedup_lookup_failed"
+          };
+        }
+
+        if (existingRow?.status === "sent" || existingRow?.status === "pending") {
+          return {
+            ok: true,
+            queueId: existingRow.id || null,
+            provider: providerName,
+            alreadyNotified: true
+          } as NotificationSendResult & { alreadyNotified: boolean };
+        }
+
+        if (existingRow?.status === "failed") {
+          queueId = existingRow.id || null;
+          queueAttempts = Number(existingRow.attempts || 1) + 1;
+          const { data: acquiredRow, error: retryError } = await adminClient
+            .from("notification_queue")
+            .update({
+              status: "pending",
+              attempts: queueAttempts,
+              error: null,
+              updated_at: now
+            })
+            .eq("id", queueId)
+            .eq("status", "failed")
+            .select("id")
+            .maybeSingle();
+          if (retryError) {
+            return {
+              ok: false,
+              queueId,
+              provider: providerName,
+              error: retryError.message || "dedup_retry_failed"
+            };
+          }
+          if (!acquiredRow?.id) {
+            return {
+              ok: true,
+              queueId,
+              provider: providerName,
+              alreadyNotified: true
+            } as NotificationSendResult & { alreadyNotified: boolean };
+          }
+        }
+      }
+
       console.log("[Notification] send_requested", {
         provider: providerName,
         type: payload.type,
@@ -193,24 +258,81 @@ export class NotificationService {
       });
 
       console.log("[Notification] BEFORE QUEUE");
-      const { data: queueRow, error: queueError } = await adminClient
-        .from("notification_queue")
-        .insert([{
-          empresa_id: payload.empresaId ?? null,
-          provider: providerName,
-          type: payload.type,
-          recipient: payload.recipient,
-          subject: payload.subject,
-          html_body: payload.html,
-          text_body: payload.text || null,
-          metadata: payload.metadata || {},
-          status: "pending",
-          attempts: 0,
-          created_at: now,
-          updated_at: now
-        }])
-        .select("id")
-        .maybeSingle<QueueRow>();
+      let queueRow: QueueRow | null = null;
+      let queueError: any = null;
+
+      if (!queueId) {
+        const insertResult = await adminClient
+          .from("notification_queue")
+          .insert([{
+            empresa_id: payload.empresaId ?? null,
+            provider: providerName,
+            type: payload.type,
+            recipient: payload.recipient,
+            subject: payload.subject,
+            html_body: payload.html,
+            text_body: payload.text || null,
+            metadata: payload.metadata || {},
+            status: "pending",
+            attempts: 1,
+            created_at: now,
+            updated_at: now
+          }])
+          .select("id")
+          .maybeSingle<QueueRow>();
+        queueRow = insertResult.data;
+        queueError = insertResult.error;
+
+        if (queueError?.code === "23505" && alertId) {
+          const { data: existingRow } = await adminClient
+            .from("notification_queue")
+            .select("id,status,attempts")
+            .eq("type", "lead_assignment_email")
+            .filter("metadata->>alertId", "eq", alertId)
+            .maybeSingle();
+          if (existingRow?.status === "sent" || existingRow?.status === "pending") {
+            return {
+              ok: true,
+              queueId: existingRow.id || null,
+              provider: providerName,
+              alreadyNotified: true
+            } as NotificationSendResult & { alreadyNotified: boolean };
+          }
+          if (existingRow?.status === "failed") {
+            queueId = existingRow.id || null;
+            queueAttempts = Number(existingRow.attempts || 1) + 1;
+            queueError = null;
+            const { data: acquiredRow, error: retryError } = await adminClient
+              .from("notification_queue")
+              .update({
+                status: "pending",
+                attempts: queueAttempts,
+                error: null,
+                updated_at: now
+              })
+              .eq("id", queueId)
+              .eq("status", "failed")
+              .select("id")
+              .maybeSingle();
+            if (retryError) {
+              return {
+                ok: false,
+                queueId,
+                provider: providerName,
+                error: retryError.message || "dedup_retry_failed"
+              };
+            }
+            if (!acquiredRow?.id) {
+              return {
+                ok: true,
+                queueId,
+                provider: providerName,
+                alreadyNotified: true
+              } as NotificationSendResult & { alreadyNotified: boolean };
+            }
+          }
+        }
+      }
       console.log("[Notification] AFTER QUEUE", {
         hasQueueRow: Boolean(queueRow?.id),
         hasQueueError: Boolean(queueError),
@@ -243,7 +365,9 @@ export class NotificationService {
         };
       }
 
-      queueId = queueRow?.id || null;
+      if (!queueId) {
+        queueId = queueRow?.id || null;
+      }
       console.log("[Queue] pending", {
         queueId,
         provider: providerName,
@@ -275,7 +399,7 @@ export class NotificationService {
         console.log("[Notification] AFTER PROVIDER");
 
         if (queueId) {
-          await updateQueueStatus(adminClient, queueId, "sent", null);
+          await updateQueueStatus(adminClient, queueId, "sent", null, queueAttempts);
         }
 
         await insertLog(adminClient, payload, {
@@ -301,7 +425,7 @@ export class NotificationService {
         const message = errorMessage(error);
 
         if (queueId) {
-          await updateQueueStatus(adminClient, queueId, "failed", message);
+          await updateQueueStatus(adminClient, queueId, "failed", message, queueAttempts);
         }
 
         await insertLog(adminClient, payload, {

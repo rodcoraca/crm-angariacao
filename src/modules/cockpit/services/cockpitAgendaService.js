@@ -1,4 +1,9 @@
-import { queryAgendaLembretesFuturos, queryAgendaLembretesHoje, queryAgendaVisitasHoje } from "../repositories";
+import {
+  queryAgendaAlertasAtribuicao,
+  queryAgendaLembretesFuturos,
+  queryAgendaLembretesHoje,
+  queryAgendaVisitasHoje
+} from "../repositories";
 import { fetchRows } from "./sharedQueries";
 import { resolveEmpresaId } from "../../../utils/empresaScope";
 import { listarCompromissosPorPeriodo } from "../../servicos/services/compromissosService";
@@ -14,6 +19,19 @@ function normalizarLembretes(lembretes) {
     nome: item.lead?.nome || "Lead sem nome",
     telefone: item.lead?.telefone || "Sem telefone",
     lembrete_ativo: item.estado === "ativo",
+    data_lembrete: item.data_lembrete,
+    hora_lembrete: item.hora_lembrete
+  }));
+}
+
+function normalizarAlertas(alertas) {
+  return alertas.map((item) => ({
+    ...item,
+    id: item.id,
+    lead_id: item.lead_id,
+    nome: item.lead?.nome || "Lead sem nome",
+    telefone: item.lead?.telefone || "Sem telefone",
+    lembrete_ativo: false,
     data_lembrete: item.data_lembrete,
     hora_lembrete: item.hora_lembrete
   }));
@@ -53,7 +71,8 @@ export async function fetchCockpitAgenda(user = null) {
 
   const limite = 5;
   const camposAgenda = "id,nome,telefone,status,data_visita,hora_visita,local_visita,status_visita";
-  const camposLembrete = "id,lead_id,data_lembrete,hora_lembrete,estado";
+  const camposLembrete = "id,lead_id,data_lembrete,hora_lembrete,estado,tipo";
+  const camposAlerta = "id,lead_id,data_lembrete,hora_lembrete,estado,tipo,criado_at";
   const inicioHoje = new Date();
   inicioHoje.setHours(0, 0, 0, 0);
   const inicioAmanha = new Date(inicioHoje);
@@ -89,11 +108,17 @@ export async function fetchCockpitAgenda(user = null) {
     null,
     empresaId
   );
+  const alertasQuery = queryAgendaAlertasAtribuicao(
+    camposAlerta,
+    null,
+    empresaId
+  );
 
-  const [visitasHoje, lembretesHoje, lembretesFuturos, compromissosHojeResult] = await Promise.all([
+  const [visitasHoje, lembretesHoje, lembretesFuturos, alertasAtribuicao, compromissosHojeResult] = await Promise.all([
     fetchRows(queryAgendaVisitasHoje(camposAgenda, inicioHoje.toISOString(), inicioAmanha.toISOString(), limite, empresaId)),
     lembretesQuery ? fetchRows(lembretesQuery) : Promise.resolve([]),
     lembretesFuturosQuery ? fetchRows(lembretesFuturosQuery) : Promise.resolve([]),
+    alertasQuery ? fetchRows(alertasQuery) : Promise.resolve([]),
     listarCompromissosPorPeriodo(null, {
       empresa_id: empresaId,
       data: dataHoje,
@@ -111,6 +136,7 @@ export async function fetchCockpitAgenda(user = null) {
     visitasHoje,
     lembretesHoje: normalizarLembretes(lembretesHoje),
     lembretesFuturos: normalizarLembretes(lembretesFuturos),
+    alertasAtribuicao: normalizarAlertas(alertasAtribuicao),
     compromissosHoje
   };
 }

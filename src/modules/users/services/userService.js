@@ -433,7 +433,9 @@ export async function guardarUsuarioComAuditoria({
 
     const passwordUpdateResult = await alterarPasswordUtilizador({
       authUserId: authUserIdForPasswordUpdate,
-      password: form.password
+      password: form.password,
+      usuarioId: createdProfileId || usuarioSelecionadoId || "",
+      empresaId
     });
 
     if (passwordUpdateResult.error) {
@@ -508,11 +510,25 @@ export async function reenviarConviteAtivacaoUtilizador({ usuarioId, targetEmail
     return { error: { message: "Utilizador inválido para reenviar convite." } };
   }
 
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  const session = sessionData?.session || null;
+  if (sessionError || !session?.access_token) {
+    return {
+      error: sessionError || {
+        code: "auth_session_missing",
+        message: "Sessão autenticada do Master não encontrada. Volte a iniciar sessão."
+      }
+    };
+  }
+
   const result = await supabase.functions.invoke("reactivate-user", {
     body: {
       usuarioId,
       targetEmail: targetEmail || undefined,
       redirectTo: redirectTo || undefined
+    },
+    headers: {
+      Authorization: `Bearer ${session.access_token}`
     }
   });
 

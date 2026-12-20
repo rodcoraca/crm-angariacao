@@ -224,7 +224,7 @@ Deno.serve(async (request: Request) => {
       next_cursor: leads.length === PAGE_SIZE
         ? String(leads[leads.length - 1].id)
         : null,
-      errors: result.errors,
+      error_details: result.errors,
       omitted_errors: result.omittedErrors
     });
   } catch (error) {

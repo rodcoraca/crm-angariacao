@@ -7,6 +7,9 @@ import { markUserAccountActive } from "../../auth/services";
 
 jest.mock("../../../supabase", () => ({
   supabase: {
+    auth: {
+      getSession: jest.fn()
+    },
     functions: {
       invoke: jest.fn()
     }
@@ -63,6 +66,14 @@ beforeAll(() => {
 describe("user activation service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    supabase.auth.getSession.mockResolvedValue({
+      data: {
+        session: {
+          access_token: "master-access-token"
+        }
+      },
+      error: null
+    });
     applyEmpresaScope.mockImplementation((query) => query);
   });
 
@@ -160,13 +171,16 @@ describe("user activation service", () => {
     });
 
     expect(result.error).toBeNull();
-    expect(supabase.functions.invoke).toHaveBeenCalledWith("reactivate-user", {
+    expect(supabase.functions.invoke).toHaveBeenCalledWith("reactivate-user", expect.objectContaining({
       body: {
         usuarioId: "profile-a",
         targetEmail: "new@example.com",
         redirectTo: "https://app.osflow.pt"
+      },
+      headers: {
+        Authorization: "Bearer master-access-token"
       }
-    });
+    }));
     expect(supabase.functions.invoke.mock.calls[0][1].body.authUserId).toBeUndefined();
     expect(supabase.functions.invoke.mock.calls[0][1].body.empresaId).toBeUndefined();
   });
@@ -190,6 +204,26 @@ describe("user activation service", () => {
       code: "permission_denied",
       message: "Sem permissão users.edit."
     });
+  });
+
+  test("preserves authenticated password-change context and target tenant checks", () => {
+    const edgeSource = readFileSync(
+      join(process.cwd(), "supabase/functions/change-user-password/index.ts"),
+      "utf8"
+    );
+    const inviteSource = readFileSync(
+      join(process.cwd(), "supabase/functions/send-user-invite/index.ts"),
+      "utf8"
+    );
+
+    expect(edgeSource).toContain('Authorization Bearer token obrigatório');
+    expect(edgeSource).toContain('const usuarioId = normalizeIdentifier(body?.usuarioId)');
+    expect(edgeSource).toContain('const empresaId = normalizeIdentifier(body?.empresaId)');
+    expect(edgeSource).toContain('error: "auth_user_mismatch"');
+    expect(edgeSource).toContain('error: "tenant_access_denied"');
+    expect(inviteSource).toContain('type: "invite"');
+    expect(inviteSource).toContain("NotificationService.send");
+    expect(inviteSource).toContain('return logAndRespond("invite_resent", 200');
   });
 
   test("keeps server identity and tenant checks for usuarioId invite requests", () => {
@@ -223,6 +257,24 @@ describe("user activation service", () => {
     const { hasUsersPermission } = sendUserInviteModule;
     const adminClient = {
       from: jest.fn((table) => {
+        if (table === "usuarios") {
+          return {
+            select: jest.fn(() => ({
+              eq: jest.fn(() => ({
+                maybeSingle: jest.fn(async () => ({
+                  data: {
+                    id: "profile-admin",
+                    empresa_id: "empresa-a",
+                    ativo: true,
+                    account_status: "active"
+                  },
+                  error: null
+                }))
+              }))
+            }))
+          };
+        }
+
         if (table === "empresas") {
           return {
             select: jest.fn(() => ({
@@ -237,16 +289,14 @@ describe("user activation service", () => {
           return {
             select: jest.fn(() => ({
               eq: jest.fn(() => ({
-                eq: jest.fn(() => ({
-                  or: jest.fn(async () => ({
-                    data: [{
-                      role_id: "role-admin",
-                      empresa_id: null,
-                      is_primary: true,
-                      roles: { code: "ADMIN", is_active: true }
-                    }],
-                    error: null
-                  }))
+                or: jest.fn(async () => ({
+                  data: [{
+                    role_id: "role-admin",
+                    empresa_id: null,
+                    is_primary: true,
+                    roles: { code: "ADMIN", is_active: true }
+                  }],
+                  error: null
                 }))
               }))
             }))
@@ -275,6 +325,24 @@ describe("user activation service", () => {
     const { hasUsersPermission } = sendUserInviteModule;
     const adminClient = {
       from: jest.fn((table) => {
+        if (table === "usuarios") {
+          return {
+            select: jest.fn(() => ({
+              eq: jest.fn(() => ({
+                maybeSingle: jest.fn(async () => ({
+                  data: {
+                    id: "profile-consultor",
+                    empresa_id: "empresa-a",
+                    ativo: true,
+                    account_status: "active"
+                  },
+                  error: null
+                }))
+              }))
+            }))
+          };
+        }
+
         if (table === "empresas") {
           return {
             select: jest.fn(() => ({
@@ -289,16 +357,14 @@ describe("user activation service", () => {
           return {
             select: jest.fn(() => ({
               eq: jest.fn(() => ({
-                eq: jest.fn(() => ({
-                  or: jest.fn(async () => ({
-                    data: [{
-                      role_id: "role-consultor",
-                      empresa_id: null,
-                      is_primary: true,
-                      roles: { code: "CONSULTOR", is_active: true }
-                    }],
-                    error: null
-                  }))
+                or: jest.fn(async () => ({
+                  data: [{
+                    role_id: "role-consultor",
+                    empresa_id: null,
+                    is_primary: true,
+                    roles: { code: "CONSULTOR", is_active: true }
+                  }],
+                  error: null
                 }))
               }))
             }))
@@ -321,6 +387,84 @@ describe("user activation service", () => {
     };
 
     await expect(hasUsersPermission(adminClient, "auth-user-2", "empresa-b", "users.edit")).resolves.toBe(false);
+  });
+
+  test("blocks an individual users.edit permission outside the operator company", async () => {
+    const { hasUsersPermission } = sendUserInviteModule;
+    const adminClient = {
+      from: jest.fn((table) => {
+        if (table === "usuarios") {
+          return {
+            select: jest.fn(() => ({
+              eq: jest.fn(() => ({
+                maybeSingle: jest.fn(async () => ({
+                  data: {
+                    id: "profile-consultor",
+                    empresa_id: "empresa-a",
+                    ativo: true,
+                    account_status: "active"
+                  },
+                  error: null
+                }))
+              }))
+            }))
+          };
+        }
+
+        if (table === "empresas") {
+          return {
+            select: jest.fn(() => ({
+              eq: jest.fn(() => ({
+                maybeSingle: jest.fn(async () => ({
+                  data: { id: "empresa-b" },
+                  error: null
+                }))
+              }))
+            }))
+          };
+        }
+
+        if (table === "user_roles") {
+          return {
+            select: jest.fn(() => ({
+              eq: jest.fn(() => ({
+                or: jest.fn(async () => ({
+                  data: [{
+                    role_id: "role-manager",
+                    empresa_id: "empresa-a",
+                    is_primary: true,
+                    roles: { code: "GESTOR", is_active: true }
+                  }],
+                  error: null
+                }))
+              }))
+            }))
+          };
+        }
+
+        if (table === "role_permissions") {
+          return {
+            select: jest.fn(() => ({
+              in: jest.fn(async () => ({
+                data: [{
+                  permissions: {
+                    code: "users.edit",
+                    is_active: true
+                  }
+                }],
+                error: null
+              }))
+            }))
+          };
+        }
+
+        throw new Error(`Unexpected table: ${table}`);
+      })
+    };
+
+    await expect(
+      hasUsersPermission(adminClient, "auth-user-2", "empresa-b", "users.edit")
+    ).resolves.toBe(false);
   });
 
   test("finalizeAuditRecord rejects when the audit row is not actually updated", async () => {
@@ -468,9 +612,11 @@ describe("user activation service", () => {
 
     expect(edgeSource).toContain('return "users.view";');
     expect(edgeSource).toContain('roles!inner(code,is_active)');
-    expect(edgeSource).toContain('eq("is_primary", true)');
+    expect(edgeSource).not.toContain('.eq("is_primary", true)');
     expect(edgeSource).toContain("empresa_id.is.null");
     expect(edgeSource).toContain("roles?.is_active !== false");
+    expect(edgeSource).toContain("account_status");
+    expect(edgeSource).toContain("operatorProfile.ativo");
     expect(edgeSource).toContain("permission_denied");
     expect(edgeSource).toContain("usuarioId || profile?.id || existingUser?.id || null");
     expect(edgeSource).toContain("status: \"success\"");

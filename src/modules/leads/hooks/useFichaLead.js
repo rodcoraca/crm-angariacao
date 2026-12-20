@@ -11,6 +11,7 @@ import {
   resolverNomeAgente
 } from "../services/agentService";
 import { notifyError, notifySuccess } from "../../../components/ui/feedbackBus";
+import { supabase } from "../../../supabase";
 
 export function useFichaLead({ leadId, user }) {
   const [lead, setLead] = useState(null);
@@ -39,6 +40,19 @@ export function useFichaLead({ leadId, user }) {
     setLead(result.lead);
     setForm(result.form);
     setProviderLead(result.providerLead || null);
+
+    try {
+      const { data: alertResult, error: alertError } = await supabase.rpc(
+        "mark_lead_assignment_alert_viewed",
+        { p_lead_id: leadId }
+      );
+
+      if (!alertError && alertResult?.status === "viewed") {
+        window.dispatchEvent(new Event("osflow:agenda-alert-viewed"));
+      }
+    } catch (alertException) {
+      console.warn("[LeadFicha] Falha ao confirmar visualização do alerta:", alertException);
+    }
 
     const agentesData = await carregarAgentesParaFicha(result.lead?.agente_id, user);
     setAgentes(agentesData);

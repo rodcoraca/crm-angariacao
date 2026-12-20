@@ -21,6 +21,7 @@ import FichaLead from "./FichaLead";
 import Usuarios from "./pages/Usuarios";
 import Logs from "./pages/Logs";
 import EmpresasAdmin from "./pages/EmpresasAdmin";
+import Marketing from "./pages/Marketing";
 
 import Sidebar from "./components/Sidebar";
 import Layout from "./components/Layout";
@@ -73,6 +74,7 @@ const RESTORABLE_VIEWS = new Set([
   "plantoes",
   "relatorios",
   "estoque_np",
+  "marketing",
   "usuarios",
   "logs"
 ]);
@@ -745,6 +747,7 @@ export default function App() {
       frio: "Leads",
       leads_acompanhamento: "Leads",
       estoque_np: "Imóveis",
+      marketing: "Marketing",
       admin_documentacao: "Documentos",
       empresas_admin: "Administração",
       mensagens: "Mensagens",
@@ -805,6 +808,7 @@ export default function App() {
       setLeadSelecionadoId(id);
       setRadarSelectionRequest(null);
       setViewAnteriorFicha(view);
+      registrarLog("abrir_ficha_lead", `Abriu Lead: ${id}`);
     }, "abrirFichaLead");
   }
 
@@ -1106,6 +1110,7 @@ export default function App() {
     comissoes: canAccessView("comissoes") ? <CalculadoraComissoes /> : <Forbidden requestedView="comissoes" requiredPermission={getRequiredPermission("comissoes")} />,
     estoque_np: canAccessView("estoque_np") ? <EstoqueNaoPublicitado selectionRequest={imovelSelectionRequest} defaultSection="imoveis" /> : <Forbidden requestedView="estoque_np" requiredPermission={getRequiredPermission("estoque_np")} />,
     estoque_np_empreendimentos: canAccessView("estoque_np_empreendimentos") ? <EstoqueNaoPublicitado selectionRequest={imovelSelectionRequest} defaultSection="clientes" /> : <Forbidden requestedView="estoque_np_empreendimentos" requiredPermission={getRequiredPermission("estoque_np_empreendimentos")} />,
+    marketing: canAccessView("marketing") ? <Marketing /> : <Forbidden requestedView="marketing" requiredPermission={getRequiredPermission("marketing")} />,
     usuarios: canAccessView("usuarios") ? <Usuarios currentUser={currentUserWithTenant} selectionRequest={userSelectionRequest} /> : <Forbidden requestedView="usuarios" requiredPermission={getRequiredPermission("usuarios")} />,
     logs: canAccessView("logs") ? <Logs modo={logsModo} onModoChange={setLogsModo} currentUser={currentUserWithTenant} /> : <Forbidden requestedView="logs" requiredPermission={getRequiredPermission("logs")} />,
   
@@ -1130,9 +1135,11 @@ export default function App() {
       </div>
 
       <nav aria-label="Links legais" style={{ display: "flex", alignItems: "center", gap: "12px", opacity: 0.72 }}>
-        <span>Termos de Utilização</span>
+        <a href="/termos" style={{ color: "inherit", textDecoration: "none" }}>Termos de Utilização</a>
         <span aria-hidden="true" style={{ opacity: 0.7 }}>|</span>
-        <span>Política de Privacidade</span>
+        <a href="/privacidade" style={{ color: "inherit", textDecoration: "none" }}>Política de Privacidade</a>
+        <span aria-hidden="true" style={{ opacity: 0.7 }}>|</span>
+        <a href="/eliminacao-de-dados" style={{ color: "inherit", textDecoration: "none" }}>Eliminação de Dados</a>
       </nav>
     </div>
   );

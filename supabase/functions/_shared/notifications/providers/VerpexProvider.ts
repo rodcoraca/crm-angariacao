@@ -134,7 +134,7 @@ function buildMimeMessage(config: SmtpConfig, payload: Parameters<EmailProvider[
   const text = payload.text || payload.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
   return [
-    `From: ${sanitizeHeader(config.from)}`,
+    `From: OSFlow <${extractAddress(config.from)}>`,
     `To: ${sanitizeHeader(payload.to)}`,
     `Subject: ${encodeHeader(payload.subject)}`,
     "MIME-Version: 1.0",

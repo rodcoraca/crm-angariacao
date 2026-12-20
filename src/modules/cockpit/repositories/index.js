@@ -2,6 +2,7 @@ export {
   queryAgendaVisitasHoje,
   queryAgendaLembretesHoje,
   queryAgendaLembretesFuturos,
+  queryAgendaAlertasAtribuicao,
   queryCountAtividadesHoje,
   queryCountEmpreendimentos,
   queryCountImoveisIncompletos,

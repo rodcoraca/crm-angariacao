@@ -47,9 +47,11 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
   function getMenuStyles(isActive) {
     const base = {
       ...btnMenu,
-      background: isActive ? theme.colors.primary : theme.colors.surfaceSoft,
-      border: `1px solid ${isActive ? theme.colors.focus : theme.colors.border}`,
-      color: isActive ? theme.colors.textLight : theme.colors.text
+      background: isActive ? "#FFF4CE" : "transparent",
+      border: "none",
+      borderRadius: "8px",
+      color: "#102A43",
+      boxShadow: "none"
     };
 
     return {
@@ -65,15 +67,37 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
     const base = nested ? nestedSubBtn : subBtn;
     return {
       ...base,
-      color: isActive ? theme.colors.text : theme.colors.muted,
-      background: isActive ? theme.colors.light : "transparent",
-      borderRadius: theme.borderRadius.sm,
-      padding: isActive ? "4px 6px" : base.padding
+      color: "#B84B12",
+      background: isActive ? "#FFF4CE" : "transparent",
+      borderRadius: "8px",
+      border: "none",
+      boxShadow: "none",
+      padding: base.padding
+    };
+  }
+
+  function getSectionStyles(isActive) {
+    const menuStyles = getMenuStyles(isActive);
+    return {
+      style: {
+        ...menuStyles.style,
+        background: isActive ? "#FFF4CE" : "transparent",
+        color: isActive ? "#102A43" : "#6B7C8D",
+        fontSize: "11px",
+        fontWeight: "700",
+        letterSpacing: "0.08em",
+        textTransform: "uppercase",
+        padding: "8px 10px"
+      },
+      collapsedStyle: {
+        ...menuStyles.collapsedStyle,
+        fontSize: "11px"
+      }
     };
   }
 
   return (
-    <div style={{ ...sidebar, background: theme.colors.surface, borderRight: `1px solid ${theme.colors.border}`, ...(collapsed ? collapsedSidebar : {}) }}>
+    <div style={{ ...sidebar, background: "#FFFFFF", borderRight: "1px solid #E8EEF3", ...(collapsed ? collapsedSidebar : {}) }}>
       <div style={{ ...topRow, ...(collapsed ? collapsedTopRow : {}) }}>
         <SidebarLogo
           collapsed={collapsed}
@@ -85,7 +109,7 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
         <SidebarToggle
           collapsed={collapsed}
           onToggle={onToggle}
-          toggleBtn={{ ...toggleBtn, background: theme.colors.surfaceSoft, border: `1px solid ${theme.colors.border}` }}
+          toggleBtn={{ ...toggleBtn, background: "#F8FAFC", border: "1px solid #E8EEF3", color: "#102A43" }}
         />
       </div>
 
@@ -138,7 +162,7 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
           <>
             {(() => {
               const isLeadsActive = ["dashboard", "quente", "morno", "frio", "leads_acompanhamento"].includes(activeView);
-              const menuStyles = getMenuStyles(isLeadsActive);
+              const menuStyles = getSectionStyles(isLeadsActive);
               return (
                 <SidebarItem
                   collapsed={collapsed}
@@ -190,6 +214,20 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
           );
         })() : null}
 
+        {podeVerRota("marketing") ? (() => {
+          const menuStyles = getMenuStyles(activeView === "marketing");
+          return (
+            <SidebarItem
+              collapsed={collapsed}
+              onClick={() => handleSelectView("marketing")}
+              style={menuStyles.style}
+              collapsedStyle={menuStyles.collapsedStyle}
+            >
+              {collapsed ? "MKT" : "Marketing"}
+            </SidebarItem>
+          );
+        })() : null}
+
         {podeVerRota('mensagens') ? (
           (() => {
             const menuStyles = getMenuStyles(activeView === "mensagens");
@@ -210,7 +248,7 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
           <>
             {(() => {
               const isOperacoesAtiva = ["servicos", "plantoes", "relatorios"].includes(activeView);
-              const menuStyles = getMenuStyles(isOperacoesAtiva);
+              const menuStyles = getSectionStyles(isOperacoesAtiva);
               return (
                 <SidebarItem
                   collapsed={collapsed}
@@ -261,7 +299,7 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
                 "admin_docs_seguranca",
                 "admin_docs_changelog"
               ].includes(activeView);
-              const menuStyles = getMenuStyles(isAdministracaoActive);
+              const menuStyles = getSectionStyles(isAdministracaoActive);
               return (
                 <SidebarItem
                   collapsed={collapsed}
@@ -300,7 +338,7 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
           <>
             {(() => {
               const isGestaoActive = ["usuarios", "logs"].includes(activeView);
-              const menuStyles = getMenuStyles(isGestaoActive);
+              const menuStyles = getSectionStyles(isGestaoActive);
               return (
                 <SidebarItem
                   collapsed={collapsed}
@@ -409,7 +447,7 @@ const toggleBtn = {
 const menuList = {
   display: "flex",
   flexDirection: "column",
-  gap: "8px"
+  gap: "6px"
 };
 
 const btnMenu = {
@@ -418,7 +456,8 @@ const btnMenu = {
   cursor: "pointer",
   textAlign: "left",
   fontWeight: "600",
-  boxShadow: "0 1px 2px rgba(15,23,42,0.05)"
+  fontSize: "13px",
+  boxShadow: "none"
 };
 
 const btnMenuCollapsed = {
@@ -431,8 +470,8 @@ const btnMenuCollapsed = {
 const subMenu = {
   display: "flex",
   flexDirection: "column",
-  gap: "6px",
-  paddingLeft: "10px"
+  gap: "2px",
+  paddingLeft: "12px"
 };
 
 const subBtn = {
@@ -440,14 +479,15 @@ const subBtn = {
   background: "transparent",
   textAlign: "left",
   cursor: "pointer",
-  padding: "4px 0",
-  fontSize: "13px"
+  padding: "7px 10px",
+  fontSize: "13px",
+  fontWeight: "500"
 };
 
 const nestedSubMenu = {
   display: "flex",
   flexDirection: "column",
-  gap: "4px",
+  gap: "2px",
   paddingLeft: "8px"
 };
 
@@ -456,8 +496,9 @@ const nestedSubBtn = {
   background: "transparent",
   textAlign: "left",
   cursor: "pointer",
-  padding: "2px 0",
-  fontSize: "12px"
+  padding: "6px 10px",
+  fontSize: "12px",
+  fontWeight: "500"
 };
 
 const btnLogout = {

@@ -1,5 +1,5 @@
 export const typography = {
-  fontFamily: "'Montserrat', sans-serif",
+  fontFamily: "'Inter', sans-serif",
   fontSize: "14px",
   fontWeight: "400",
   headingWeight: "600",
