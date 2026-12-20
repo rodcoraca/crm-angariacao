@@ -47,9 +47,11 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
   function getMenuStyles(isActive) {
     const base = {
       ...btnMenu,
-      background: isActive ? theme.colors.primary : theme.colors.surfaceSoft,
-      border: `1px solid ${isActive ? theme.colors.focus : theme.colors.border}`,
-      color: isActive ? theme.colors.textLight : theme.colors.text
+      background: "transparent",
+      border: "none",
+      borderLeft: isActive ? `3px solid ${theme.colors.primary}` : "3px solid transparent",
+      color: isActive ? theme.colors.primary : theme.colors.text,
+      fontWeight: isActive ? 700 : 500
     };
 
     return {
@@ -65,10 +67,11 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
     const base = nested ? nestedSubBtn : subBtn;
     return {
       ...base,
-      color: isActive ? theme.colors.text : theme.colors.muted,
-      background: isActive ? theme.colors.light : "transparent",
-      borderRadius: theme.borderRadius.sm,
-      padding: isActive ? "4px 6px" : base.padding
+      color: isActive ? theme.colors.primary : theme.colors.muted,
+      background: "transparent",
+      borderRadius: 0,
+      fontWeight: isActive ? 700 : 400,
+      padding: isActive ? "4px 0 4px 6px" : base.padding
     };
   }
 
@@ -409,16 +412,16 @@ const toggleBtn = {
 const menuList = {
   display: "flex",
   flexDirection: "column",
-  gap: "8px"
+  gap: "4px"
 };
 
 const btnMenu = {
   padding: "10px 12px",
-  borderRadius: "8px",
+  borderRadius: "0",
   cursor: "pointer",
   textAlign: "left",
-  fontWeight: "600",
-  boxShadow: "0 1px 2px rgba(15,23,42,0.05)"
+  fontWeight: "500",
+  boxShadow: "none"
 };
 
 const btnMenuCollapsed = {
