@@ -158,10 +158,10 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
           })()
         ) : null}
 
-        {podeVerRota('dashboard') || podeVerRota('quente') || podeVerRota('morno') || podeVerRota('frio') ? (
+        {podeVerRota('cadastro') || podeVerRota('dashboard') || podeVerRota('quente') || podeVerRota('morno') || podeVerRota('frio') || podeVerRota('leads_acompanhamento') ? (
           <>
             {(() => {
-              const isLeadsActive = ["dashboard", "quente", "morno", "frio", "leads_acompanhamento"].includes(activeView);
+              const isLeadsActive = ["cadastro", "dashboard", "quente", "morno", "frio", "leads_acompanhamento"].includes(activeView);
               const menuStyles = getSectionStyles(isLeadsActive);
               return (
                 <SidebarItem
@@ -176,6 +176,7 @@ export default function Sidebar({ initialActiveView = "home", setView, logout, c
             })()}
             {menuLeadsAberto && !collapsed && (
               <div style={subMenu}>
+                {podeVerRota('cadastro') ? <SidebarItem style={getSubMenuStyle(activeView === "cadastro")} onClick={() => handleSelectView("cadastro")}>Cadastro</SidebarItem> : null}
                 {podeVerRota('dashboard') ? <SidebarItem style={getSubMenuStyle(activeView === "dashboard")} onClick={() => handleSelectView("dashboard")}>Todos</SidebarItem> : null}
                 {podeVerRota('quente') ? <SidebarItem style={getSubMenuStyle(activeView === "quente")} onClick={() => handleSelectView("quente")}>Quentes</SidebarItem> : null}
                 {podeVerRota('morno') ? <SidebarItem style={getSubMenuStyle(activeView === "morno")} onClick={() => handleSelectView("morno")}>Mornos</SidebarItem> : null}

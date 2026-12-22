@@ -132,6 +132,7 @@ export const LEGACY_PERMISSION_MAP = {
 
 const LEGACY_KEY_DERIVED_PERMISSIONS = {
   fluxo: ["crm.view", "crm.create"],
+  cadastro: ["crm.create"],
   dashboard: ["dashboard.view", "crm.view", "agenda.edit"],
   quente: ["leads.hot.view", "crm.view", "agenda.edit"],
   morno: ["leads.warm.view", "crm.view", "agenda.edit"],

@@ -84,7 +84,9 @@ export async function criarLeadLembrete({ leadId, user, dataLembrete, horaLembre
           empresa_id: empresaId,
           data_lembrete: dataLembrete,
           hora_lembrete: horaLembrete || null,
-          estado: "ativo"
+          estado: "ativo",
+          tipo: "lembrete",
+          criado_por: usuarioCriadorId
         }
       }
     });
@@ -144,6 +146,10 @@ export async function alterarLeadLembrete({ lembreteId, user, dataLembrete, hora
     if (!lembreteAtual) {
       return { error: new Error("Lembrete não encontrado.") };
     }
+    if (lembreteAtual.data_lembrete === dataLembrete &&
+        String(lembreteAtual.hora_lembrete || "").slice(0, 5) === String(horaLembrete || "").slice(0, 5)) {
+      return { error: null, data: lembreteAtual };
+    }
 
     const contexto = criarContextoAuditoriaLeadLembrete({
       user,
@@ -155,12 +161,16 @@ export async function alterarLeadLembrete({ lembreteId, user, dataLembrete, hora
         before: {
           data_lembrete: lembreteAtual.data_lembrete,
           hora_lembrete: lembreteAtual.hora_lembrete,
-          estado: lembreteAtual.estado
+          estado: lembreteAtual.estado,
+          tipo: lembreteAtual.tipo,
+          criado_por: lembreteAtual.criado_por
         },
         after: {
           data_lembrete: dataLembrete,
           hora_lembrete: horaLembrete || null,
-          estado: "ativo"
+          estado: "ativo",
+          tipo: lembreteAtual.tipo,
+          criado_por: lembreteAtual.criado_por
         }
       }
     });
@@ -190,6 +200,9 @@ export async function concluirLeadLembrete({ lembreteId, user }) {
     if (!lembreteAtual) {
       return { error: new Error("Lembrete não encontrado.") };
     }
+    if (lembreteAtual.estado === "concluido") {
+      return { error: null, data: lembreteAtual };
+    }
 
     const concluidoPor = contrato.usuarioId || null;
 
@@ -203,7 +216,9 @@ export async function concluirLeadLembrete({ lembreteId, user }) {
         before: {
           estado: lembreteAtual.estado,
           data_lembrete: lembreteAtual.data_lembrete,
-          hora_lembrete: lembreteAtual.hora_lembrete
+          hora_lembrete: lembreteAtual.hora_lembrete,
+          tipo: lembreteAtual.tipo,
+          criado_por: lembreteAtual.criado_por
         },
         after: {
           estado: "concluido",

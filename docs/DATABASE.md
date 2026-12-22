@@ -99,6 +99,8 @@ As seguintes estruturas encontram-se oficialmente previstas, sem implicar implem
 - `audit_logs`: fonte oficial de auditoria operacional (segurança, mutações críticas, acesso negado e rastreabilidade formal).
 - `logs_navegacao`: telemetria e analytics de navegação (métricas operacionais e comportamento de uso).
 - `logs_navegacao` não substitui `audit_logs` para requisitos de auditoria, segurança ou conformidade.
+- A migração DB-120 prevê `leads.imovel_interesse` e `leads.referencia_imovel` como texto opcional e uma variante transacional da função de criação. Os campos são preenchidos apenas no Cadastro.
+- O histórico de Leads utiliza `audit_logs`; os registos antigos só podem apresentar detalhes que tenham sido efetivamente guardados. Os lembretes atuais não armazenam uma descrição nem um estado cancelado.
 
 ### 6.1 Contrato Implementado (Identity & Access)
 

@@ -10,6 +10,7 @@ export function fetchLeadLembretesAtivos(empresaId = null, usuarioId = null) {
     supabase
       .from("lead_lembretes")
       .select("*")
+      .eq("tipo", "lembrete")
       .eq("estado", "ativo"),
     empresaId
   ), usuarioId)
@@ -34,6 +35,7 @@ export function fetchLeadLembreteAtivo(leadId, empresaId = null, usuarioId = nul
       .from("lead_lembretes")
       .select("*")
       .eq("lead_id", leadId)
+      .eq("tipo", "lembrete")
       .eq("estado", "ativo"),
     empresaId
   ), usuarioId)
@@ -46,6 +48,7 @@ export function fetchLeadLembretesConcluidos(leadId, empresaId = null, usuarioId
       .from("lead_lembretes")
       .select("*")
       .eq("lead_id", leadId)
+      .eq("tipo", "lembrete")
       .eq("estado", "concluido")
       .order("concluido_at", { ascending: false })
       .order("data_lembrete", { ascending: false })

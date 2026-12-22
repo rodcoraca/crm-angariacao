@@ -4,7 +4,6 @@ import { applyEmpresaScope, resolveEmpresaId } from "../../../utils/empresaScope
 import { carregarLeadsDashboard } from "../services/leadsService";
 import {
   construirCsvLeads,
-  filtrarLeadsDashboard,
   formatarDataDashboard
 } from "../viewmodels/leadsViewModel";
 import { resolverNomeAgente } from "../services/agentService";
@@ -30,6 +29,9 @@ export function useDashboardLeads({ onAbrirLead, theme, user }) {
   const [opcoesUtilizador, setOpcoesUtilizador] = useState([]);
   const [agentes, setAgentes] = useState([]);
   const [leadSelecionado, setLeadSelecionado] = useState(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
   const [filtros, setFiltros] = useState(() => ({
     ...DEFAULT_DASHBOARD_FILTERS,
     ...readDashboardFilters(storageScope)
@@ -37,6 +39,7 @@ export function useDashboardLeads({ onAbrirLead, theme, user }) {
 
   useEffect(() => {
     const restored = readDashboardFilters(storageScope);
+    setPage(1);
     setFiltros((prev) => {
       const next = { ...DEFAULT_DASHBOARD_FILTERS, ...restored };
       if (
@@ -52,10 +55,22 @@ export function useDashboardLeads({ onAbrirLead, theme, user }) {
     });
   }, [storageScope]);
 
-  const setFiltroTipo = (value) => setFiltros((prev) => ({ ...prev, filtroTipo: value }));
-  const setFiltroStatus = (value) => setFiltros((prev) => ({ ...prev, filtroStatus: value }));
-  const setFiltroUtilizador = (value) => setFiltros((prev) => ({ ...prev, filtroUtilizador: value }));
-  const setBusca = (value) => setFiltros((prev) => ({ ...prev, busca: value }));
+  const setFiltroTipo = (value) => {
+    setPage(1);
+    setFiltros((prev) => ({ ...prev, filtroTipo: value }));
+  };
+  const setFiltroStatus = (value) => {
+    setPage(1);
+    setFiltros((prev) => ({ ...prev, filtroStatus: value }));
+  };
+  const setFiltroUtilizador = (value) => {
+    setPage(1);
+    setFiltros((prev) => ({ ...prev, filtroUtilizador: value }));
+  };
+  const setBusca = (value) => {
+    setPage(1);
+    setFiltros((prev) => ({ ...prev, busca: value }));
+  };
 
   const { busca, filtroTipo, filtroStatus, filtroUtilizador } = filtros;
 
@@ -67,15 +82,26 @@ export function useDashboardLeads({ onAbrirLead, theme, user }) {
     });
   }, [storageScope.empresaId, storageScope.userId, filtros]);
 
-  const refetchLeads = useCallback(async () => {
-    const result = await carregarLeadsDashboard();
+  const carregarPagina = useCallback(async (pagina = page) => {
+    setIsLoading(true);
+    const result = await carregarLeadsDashboard({
+      filters: filtros,
+      page: pagina,
+      pageSize: 20
+    });
     setLeads(result.data || []);
+    setTotal(result.count || 0);
+    setIsLoading(false);
     return result;
-  }, []);
+  }, [filtros, page]);
+
+  const refetchLeads = useCallback(async () => carregarPagina(page), [carregarPagina, page]);
 
   useEffect(() => {
-    void refetchLeads();
+    void carregarPagina(page);
+  }, [carregarPagina, page]);
 
+  useEffect(() => {
     async function carregarUtilizadores() {
       const empresaId = await resolveEmpresaId(user);
       if (!empresaId) {
@@ -113,16 +139,19 @@ export function useDashboardLeads({ onAbrirLead, theme, user }) {
       );
     }
 
-    carregarUtilizadores();
-  }, [refetchLeads, user]);
+    void carregarUtilizadores();
+  }, [user]);
 
-  const dados = useMemo(
-    () => filtrarLeadsDashboard(leads, busca, filtroTipo, filtroUtilizador, filtroStatus),
-    [leads, busca, filtroTipo, filtroUtilizador, filtroStatus]
-  );
+  const dados = leads;
+  const totalPages = Math.max(1, Math.ceil(total / 20));
 
-  function exportarCSV() {
-    const csv = construirCsvLeads(dados);
+  async function exportarCSV() {
+    const result = await carregarLeadsDashboard({
+      filters: filtros,
+      page: 1,
+      pageSize: 10000
+    });
+    const csv = construirCsvLeads(result.data || []);
     const blob = new Blob([csv], { type: "text/csv" });
     const url = window.URL.createObjectURL(blob);
 
@@ -157,6 +186,11 @@ export function useDashboardLeads({ onAbrirLead, theme, user }) {
     busca,
     leadSelecionado,
     dados,
+    page,
+    total,
+    totalPages,
+    isLoading,
+    setPage,
     opcoesUtilizador,
     setFiltroTipo,
     setFiltroStatus,

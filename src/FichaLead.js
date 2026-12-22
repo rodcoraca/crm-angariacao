@@ -4,6 +4,7 @@ import { formatarNomeApresentacao } from "./utils/nomes";
 import Button from "./components/Button";
 import RadarButton from "./components/ui/Button";
 import Modal from "./components/ui/Modal";
+import DataTable from "./components/ui/DataTable";
 import { notifyError, notifySuccess } from "./components/ui/feedbackBus";
 import { getRadarService } from "./modules/radar/services/radarService";
 import Input from "./Input";
@@ -11,14 +12,14 @@ import { LEAD_STATUSES } from "./modules/leads/statusCatalog";
 import Card from "./components/Card";
 import { useFichaLead } from "./modules/leads/hooks";
 import { calcularDataLembrete } from "./modules/leads/services";
-import { carregarHistoricoLembretesLead } from "./modules/leads/services/leadsService";
-import { criarLeadLembrete } from "./modules/leads/services/leadLembretesService";
+import { carregarHistoricoLembretesLead, carregarHistoricoLead } from "./modules/leads/services/leadsService";
 import { badgeTipoFicha, labelTipoLead } from "./modules/leads/viewmodels";
 import { criarOpcoesDropdownOrigemLead } from "./modules/leads/utils";
 import { resolveRadarLeadImportInfo } from "./modules/radar/contracts/radarLeadMetadata";
 import { useDirtyForm, useNavigationGuard } from "./shared/navigation";
+import "./FichaLead.css";
 
-export default function FichaLead({ leadId, user, voltar }) {
+export default function FichaLead({ leadId, user, voltar, mode = "edit", onCreated }) {
   const theme = useTheme();
   const {
     lead,
@@ -37,10 +38,13 @@ export default function FichaLead({ leadId, user, voltar }) {
     transferirAgente,
     canManageLead,
     canTransferLead
-  } = useFichaLead({ leadId, user });
+  } = useFichaLead({ leadId, user, mode, onCreated });
   const { isDirty, isDirtyNow, markDirty, markClean, reset } = useDirtyForm();
   const [isEditing, setIsEditing] = useState(true);
   const [historicoLembretes, setHistoricoLembretes] = useState([]);
+  const [historicoLead, setHistoricoLead] = useState([]);
+  const [observacaoDraft, setObservacaoDraft] = useState("");
+  const submittingRef = useRef(false);
   const [radarAdjustmentOpen, setRadarAdjustmentOpen] = useState(false);
   const [radarMaintenanceAction, setRadarMaintenanceAction] = useState(null);
   const [radarMaintenanceReason, setRadarMaintenanceReason] = useState("");
@@ -71,6 +75,25 @@ export default function FichaLead({ leadId, user, voltar }) {
     carregarHistorico();
     return () => { active = false; };
   }, [leadId, user]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function carregarHistoricoAccoes() {
+      if (mode !== "edit" || !leadId || !user) {
+        setHistoricoLead([]);
+        return;
+      }
+
+      const { data, error } = await carregarHistoricoLead({ leadId, user });
+      if (!active) return;
+      if (error) notifyError("Não foi possível carregar o histórico da Lead.");
+      setHistoricoLead(error ? [] : (data || []));
+    }
+
+    carregarHistoricoAccoes();
+    return () => { active = false; };
+  }, [leadId, user, mode]);
 
   const finishEditing = useCallback(() => {
     isEditingRef.current = false;
@@ -135,14 +158,46 @@ export default function FichaLead({ leadId, user, voltar }) {
     }
   }
 
-  async function guardarFicha({ voltarAposGuardar = true } = {}) {
-    const result = await salvar();
-    if (!result?.error) {
-      markClean();
-      finishEditing();
-      if (voltarAposGuardar) voltar?.();
+  async function guardarFicha({ voltarAposGuardar = true, formOverride = null } = {}) {
+    if (submittingRef.current) return null;
+    submittingRef.current = true;
+    try {
+      const result = await salvar({ observacao: mode === "edit" ? observacaoDraft : "", formOverride });
+      if (result?.observacaoGuardada) {
+        setObservacaoDraft("");
+        const historico = await carregarHistoricoLead({ leadId, user });
+        if (historico.error) notifyError("Não foi possível atualizar o histórico da Lead.");
+        else setHistoricoLead(historico.data || []);
+      }
+      if (mode === "create" && result?.partialCreated) {
+        markClean();
+        finishEditing();
+        onCreated?.(result.id);
+        return result;
+      }
+      if (!result?.error) {
+        markClean();
+        finishEditing();
+        if (mode === "edit") {
+          setObservacaoDraft("");
+          const { data, error } = await carregarHistoricoLead({ leadId, user });
+          if (error) notifyError("Não foi possível atualizar o histórico da Lead.");
+          else setHistoricoLead(data || []);
+        }
+        if (mode === "create") {
+          if (result.duplicateLead) {
+            onCreated?.(result.duplicateLead.id);
+            return result;
+          }
+          onCreated?.(result.id);
+        } else if (voltarAposGuardar) {
+          voltar?.();
+        }
+      }
+      return result;
+    } finally {
+      submittingRef.current = false;
     }
-    return result;
   }
 
   useNavigationGuard({
@@ -169,21 +224,6 @@ export default function FichaLead({ leadId, user, voltar }) {
     handleTelefoneChange(valor);
   }
 
-  function alterarLembreteAtivo(ativo) {
-    if (!ativo) {
-      atualizarCampo("lembrete_ativo", false);
-      atualizarCampo("data_lembrete", "");
-      atualizarCampo("hora_lembrete", "");
-      return;
-    }
-
-    const opcao = "0";
-    atualizarCampo("lembrete_ativo", true);
-    atualizarCampo("lembrete_opcao", opcao);
-    atualizarCampo("data_lembrete", calcularDataLembrete(opcao, ""));
-    atualizarCampo("hora_lembrete", "");
-  }
-
   function alterarOpcaoLembrete(opcao) {
     atualizarCampo("lembrete_opcao", opcao);
     if (opcao !== "personalizada") {
@@ -192,6 +232,16 @@ export default function FichaLead({ leadId, user, voltar }) {
   }
 
   async function criarLembrete() {
+    if (mode === "create") {
+      const hoje = new Date();
+      const dataHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+      atualizarCampo("lembrete_ativo", true);
+      atualizarCampo("lembrete_opcao", "personalizada");
+      atualizarCampo("data_lembrete", form.data_lembrete || dataHoje);
+      atualizarCampo("hora_lembrete", form.hora_lembrete || "09:00");
+      return { error: null };
+    }
+
     const hoje = new Date();
     const dataHoje = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
     const proximaData = form.data_lembrete || dataHoje;
@@ -202,7 +252,10 @@ export default function FichaLead({ leadId, user, voltar }) {
     atualizarCampo("data_lembrete", proximaData);
     atualizarCampo("hora_lembrete", proximaHora);
 
-    const result = await guardarFicha({ voltarAposGuardar: false });
+    const result = await guardarFicha({
+      voltarAposGuardar: false,
+      formOverride: { ...form, lembrete_ativo: true, lembrete_opcao: "personalizada", data_lembrete: proximaData, hora_lembrete: proximaHora }
+    });
     if (result?.error) {
       return result;
     }
@@ -214,10 +267,10 @@ export default function FichaLead({ leadId, user, voltar }) {
     container: {
       position: "relative",
       background: theme.colors.surface,
-      padding: theme.spacing.lg,
-      borderRadius: theme.borderRadius.xl,
-      boxShadow: theme.shadow.lg,
-      minHeight: "580px"
+      padding: mode === "create" ? theme.spacing.md : theme.spacing.lg,
+      borderRadius: mode === "create" ? theme.borderRadius.lg : theme.borderRadius.xl,
+      boxShadow: mode === "create" ? "0 2px 8px rgba(16,34,45,0.08)" : theme.shadow.lg,
+      minHeight: mode === "create" ? "520px" : "580px"
     },
     backButton: {
       position: "absolute",
@@ -233,7 +286,7 @@ export default function FichaLead({ leadId, user, voltar }) {
       justifyContent: "space-between",
       gap: theme.spacing.lg,
       alignItems: "flex-start",
-      marginBottom: theme.spacing.lg
+      marginBottom: mode === "create" ? theme.spacing.md : theme.spacing.lg
     },
     headerTitle: {
       margin: 0,
@@ -289,9 +342,8 @@ export default function FichaLead({ leadId, user, voltar }) {
     },
     grid: {
       display: "grid",
-      gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
       gap: theme.spacing.md,
-      marginBottom: theme.spacing.lg
+      marginBottom: mode === "create" ? theme.spacing.md : theme.spacing.lg
     },
     label: {
       display: "flex",
@@ -304,6 +356,7 @@ export default function FichaLead({ leadId, user, voltar }) {
       borderRadius: theme.borderRadius.md,
       border: `1px solid ${theme.colors.border}`,
       padding: theme.spacing.sm,
+      boxSizing: "border-box",
       background: theme.colors.inputBackground,
       color: theme.colors.text,
       fontSize: theme.typography.fontSize,
@@ -315,7 +368,9 @@ export default function FichaLead({ leadId, user, voltar }) {
     },
     fullWidthField: {
       width: "100%",
-      marginTop: theme.spacing.lg
+      marginTop: mode === "create" ? theme.spacing.md : theme.spacing.lg,
+      paddingTop: mode === "create" ? theme.spacing.sm : 0,
+      borderTop: mode === "create" ? `1px solid ${theme.colors.border}` : "none"
     },
     footer: {
       display: "flex",
@@ -350,8 +405,8 @@ export default function FichaLead({ leadId, user, voltar }) {
     reminderSection: {
       display: "grid",
       gap: theme.spacing.md,
-      marginTop: theme.spacing.lg,
-      paddingTop: theme.spacing.md,
+      marginTop: mode === "create" ? theme.spacing.sm : theme.spacing.lg,
+      paddingTop: mode === "create" ? theme.spacing.sm : theme.spacing.md,
       borderTop: `1px solid ${theme.colors.border}`
     },
     reminderHistorySection: {
@@ -388,7 +443,7 @@ export default function FichaLead({ leadId, user, voltar }) {
       color: theme.colors.muted,
       fontSize: "1rem"
     }
-  }), [theme]);
+  }), [theme, mode]);
 
   if (loading) return <Card style={styles.loading}>A carregar ficha...</Card>;
   if (!lead || !form) return <Card style={styles.loading}>Lead não encontrada.</Card>;
@@ -411,21 +466,25 @@ export default function FichaLead({ leadId, user, voltar }) {
   });
 
   return (
-    <Card style={styles.container}>
+    <Card className={mode === "create" ? "ficha-cadastro" : "ficha-lead"} style={styles.container}>
       <div style={styles.header}>
         <div>
-          <h2 style={styles.headerTitle}>Ficha da Lead</h2>
-          <p style={styles.headerSubtitle}>Criada em {formatarData(lead.created_at)}</p>
+          <h2 style={styles.headerTitle}>{mode === "create" ? "Cadastrar Lead" : "Ficha da Lead"}</h2>
+          <p style={styles.headerSubtitle}>{mode === "create" ? "Novo cadastro" : `Criada em ${formatarData(lead.created_at)}`}</p>
         </div>
 
-        <span style={{ ...styles.badge, ...badgeType }}>{labelTipoLead(form.tipo)}</span>
+        {mode !== "create" ? (
+          <span style={{ ...styles.badge, ...badgeType }}>{labelTipoLead(form.tipo)}</span>
+        ) : null}
       </div>
 
-      <div style={styles.infoBox}>
-        <strong>Agente responsável:</strong> {nomeAgente(lead.agente_id)}
-      </div>
+      {mode !== "create" ? (
+        <div style={styles.infoBox}>
+          <strong>Agente responsável:</strong> {nomeAgente(lead.agente_id)}
+        </div>
+      ) : null}
 
-      {radarImportInfo ? (
+      {mode !== "create" && radarImportInfo ? (
         <div style={styles.radarBox}>
           <h3 style={styles.radarTitle}>Origem da Lead</h3>
           <p style={styles.radarLine}><strong>Provider:</strong> {radarImportInfo.provider || "-"}</p>
@@ -464,20 +523,26 @@ export default function FichaLead({ leadId, user, voltar }) {
         </div>
       ) : null}
 
-      <div style={styles.grid}>
+      {mode === "create" ? (
+        <h3 id="dados-lead-title" className="ficha-cadastro-section-title">Dados da Lead</h3>
+      ) : null}
+
+      <div className={mode === "create" ? "ficha-cadastro-grid" : "ficha-lead-grid"} style={styles.grid}>
         <label style={styles.label}>
           Telefone
-          <div style={{ display: "flex", alignItems: "center", gap: theme.spacing.sm, marginTop: theme.spacing.xs }}>
+          <div className="ficha-cadastro-phone-input">
             <Input
               value={form.telefone || ""}
               onChange={(e) => atualizarTelefone(e.target.value)}
               maxLength={12}
               inputMode="numeric"
               disabled={!podeGerir || Boolean(form.telefone_nao_disponivel)}
-              style={{ flex: 1 }}
+              size="md"
+              fullWidth
+              style={{ flex: 1, width: "100%", marginTop: 0 }}
             />
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: theme.spacing.sm, marginTop: theme.spacing.sm, color: theme.colors.text }}>
+          <div className="ficha-cadastro-phone-option">
             <input
               type="checkbox"
               checked={Boolean(form.telefone_nao_disponivel)}
@@ -531,7 +596,14 @@ export default function FichaLead({ leadId, user, voltar }) {
             <select
               style={styles.select}
               value={form.agente_id}
-              onChange={(e) => transferirAgente(e.target.value)}
+              onChange={async (e) => {
+                const result = await transferirAgente(e.target.value);
+                if (mode === "edit" && result && !result.error) {
+                  const historico = await carregarHistoricoLead({ leadId, user });
+                  if (historico.error) notifyError("Não foi possível atualizar o histórico da Lead.");
+                  else setHistoricoLead(historico.data || []);
+                }
+              }}
               disabled={transferindo}
             >
               <option value="">Sem agente</option>
@@ -548,6 +620,47 @@ export default function FichaLead({ leadId, user, voltar }) {
             <Input value={nomeAgente(lead.agente_id) || "Sem agente"} disabled />
           </label>
         )}
+        {mode !== "create" ? (
+          <label style={styles.label}>
+            Tipo de cliente
+            <select
+              style={styles.select}
+              value={form.tipo_cliente || ""}
+              onChange={(e) => atualizarCampo("tipo_cliente", e.target.value)}
+              disabled={!podeGerir}
+            >
+              <option value="">Sem classificação</option>
+              <option value="comprador">Cliente Comprador</option>
+              <option value="vendedor">Cliente Vendedor</option>
+            </select>
+          </label>
+        ) : null}
+        {mode === "create" ? (
+          <>
+            <label style={styles.label}>
+              Imóvel de interesse
+              <Input value={form.imovel_interesse} onChange={(e) => atualizarCampo("imovel_interesse", e.target.value)} disabled={!podeGerir} />
+            </label>
+            <label style={styles.label}>
+              Referência do Imóvel
+              <Input value={form.referencia_imovel} onChange={(e) => atualizarCampo("referencia_imovel", e.target.value)} disabled={!podeGerir} />
+            </label>
+            <label style={styles.label}>
+              Tipo de cliente
+              <select
+                style={styles.select}
+                value={form.tipo_cliente}
+                onChange={(e) => atualizarCampo("tipo_cliente", e.target.value)}
+                disabled={!podeGerir}
+                required
+              >
+                <option value="">Selecione</option>
+                <option value="comprador">Cliente Comprador</option>
+                <option value="vendedor">Cliente Vendedor</option>
+              </select>
+            </label>
+          </>
+        ) : null}
       </div>
 
       {form.status === "agendamento" ? (
@@ -582,7 +695,7 @@ export default function FichaLead({ leadId, user, voltar }) {
         </section>
       ) : null}
 
-      <section style={styles.reminderSection} aria-labelledby="lembrete-title">
+      <section className={mode === "create" ? "ficha-cadastro-reminder" : undefined} style={styles.reminderSection} aria-labelledby="lembrete-title">
         <h3 id="lembrete-title" style={styles.visitTitle}>Lembrete</h3>
 
         {!form.lembrete_ativo ? (
@@ -624,38 +737,107 @@ export default function FichaLead({ leadId, user, voltar }) {
         )}
       </section>
 
-      <section style={styles.reminderHistorySection} aria-labelledby="historico-lembretes-title">
-        <h3 id="historico-lembretes-title" style={styles.visitTitle}>Histórico de Lembretes</h3>
+      {mode !== "create" ? (
+        <section style={styles.reminderHistorySection} aria-labelledby="historico-lembretes-title">
+          <h3 id="historico-lembretes-title" style={styles.visitTitle}>Histórico de Lembretes</h3>
 
-        {historicoLembretes.length === 0 ? (
-          <div style={{ color: theme.colors.muted }}>Sem lembretes concluídos.</div>
-        ) : (
-          <div style={styles.reminderHistoryList}>
-            {historicoLembretes.map((lembrete) => (
-              <div key={lembrete.id} style={styles.reminderHistoryItem}>
-                <strong>
-                  {formatarDataLeitura(lembrete.data_lembrete)} {lembrete.hora_lembrete ? `• ${formatarHoraLeitura(lembrete.hora_lembrete)}` : ""}
-                </strong>
-                <div style={styles.reminderHistoryMeta}>
-                  <span>Estado: {lembrete.estado}</span>
-                  <span>Criação: {formatarDataHoraLeitura(lembrete.criado_at)}</span>
-                  <span>Conclusão: {formatarDataHoraLeitura(lembrete.concluido_at)}</span>
+          {historicoLembretes.length === 0 ? (
+            <div style={{ color: theme.colors.muted }}>Sem lembretes concluídos.</div>
+          ) : (
+            <div style={styles.reminderHistoryList}>
+              {historicoLembretes.map((lembrete) => (
+                <div key={lembrete.id} style={styles.reminderHistoryItem}>
+                  <strong>
+                    {formatarDataLeitura(lembrete.data_lembrete)} {lembrete.hora_lembrete ? `• ${formatarHoraLeitura(lembrete.hora_lembrete)}` : ""}
+                  </strong>
+                  <div style={styles.reminderHistoryMeta}>
+                    <span>Estado: {lembrete.estado}</span>
+                    <span>Criação: {formatarDataHoraLeitura(lembrete.criado_at)}</span>
+                    <span>Conclusão: {formatarDataHoraLeitura(lembrete.concluido_at)}</span>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
 
-      <label style={{ ...styles.label, ...styles.fullWidthField }}>
-        Histórico
-        <Input as="textarea" rows={6} style={styles.textarea} value={form.observacoes} onChange={(e) => atualizarCampo("observacoes", e.target.value)} disabled={!podeGerir} />
-      </label>
+      {mode !== "create" ? (
+        <label style={{ ...styles.label, ...styles.fullWidthField }}>
+          Observações
+          <Input
+            as="textarea"
+            rows={6}
+            style={styles.textarea}
+            value={observacaoDraft}
+            placeholder="Escreva uma nova observação..."
+            onChange={(e) => {
+              setObservacaoDraft(e.target.value);
+              markDirty();
+            }}
+            disabled={!podeGerir}
+          />
+        </label>
+      ) : (
+        <label className="ficha-cadastro-observations" style={{ ...styles.label, ...styles.fullWidthField }}>
+          Observações
+          <Input
+            as="textarea"
+            rows={6}
+            style={styles.textarea}
+            value={form.observacoes}
+            placeholder="Escreva uma observação inicial..."
+            onChange={(e) => atualizarCampo("observacoes", e.target.value)}
+            disabled={!podeGerir}
+          />
+        </label>
+      )}
+
+      {mode !== "create" ? (
+        <section style={styles.reminderHistorySection} aria-labelledby="historico-lead-title">
+          <h3 id="historico-lead-title" style={styles.visitTitle}>Histórico da Lead</h3>
+          {historicoLead.length === 0 ? (
+            <div style={{ color: theme.colors.muted }}>Sem ações registadas.</div>
+          ) : (
+            <DataTable
+              compact
+              sortable={false}
+              rowKey="id"
+              columns={[
+                {
+                  key: "created_at",
+                  title: "Data e hora",
+                  width: "18%",
+                  render: (item) => formatarDataHoraLeitura(item.created_at)
+                },
+                {
+                  key: "descricao",
+                  title: "Descrição da ação",
+                  width: "56%",
+                  render: (item) => <span style={{ whiteSpace: "pre-wrap" }}>{item.descricao}</span>
+                },
+                {
+                  key: "responsavel",
+                  title: "Responsável",
+                  width: "26%",
+                  render: (item) => item.responsavel
+                }
+              ]}
+              rows={historicoLead}
+              rowProps={(_item, index) => ({
+                style: {
+                  background: index % 2 === 1 ? theme.colors.statusWarningSurface : theme.colors.surface
+                }
+              })}
+            />
+          )}
+        </section>
+      ) : null}
 
       <div style={styles.footer}>
         <Button color="light" style={styles.btnSecondary} onClick={voltar}>Cancelar</Button>
         <Button color="success" style={styles.btnPrimary} onClick={() => guardarFicha()} disabled={salvando || !podeGerir}>
-          {salvando ? "A guardar..." : "Guardar alterações"}
+          {salvando ? "A guardar..." : (mode === "create" ? "Cadastrar Lead" : "Guardar alterações")}
         </Button>
       </div>
 

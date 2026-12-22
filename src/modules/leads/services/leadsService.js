@@ -7,6 +7,8 @@ import {
   fetchLeadByTelefoneExcludingId,
   fetchLeadsByTipo,
   fetchProviderLeadByCrmLeadId,
+  fetchLeadAuditHistory,
+  fetchAuditActorProfiles,
   updateLeadById
 } from "../repositories/leadsRepository";
 import { fetchLeadLembreteAtivo } from "../repositories/leadLembretesRepository";
@@ -29,6 +31,9 @@ import {
   removeRadarLeadMetadataFromObservation
 } from "../../radar/contracts/radarLeadMetadata";
 import { supabase } from "../../../supabase";
+import { formatarNomeApresentacao } from "../../../utils/nomes";
+import { obterNomeUtilizadorAtual } from "./agentService";
+import { getLeadStatusLabel } from "../statusCatalog";
 
 async function enviarNotificacaoLeadAtribuida({
   leadId,
@@ -125,17 +130,25 @@ export async function carregarLeadsPorTipo(tipo) {
   return { data: data || [], error: null };
 }
 
-export async function carregarLeadsDashboard() {
+export async function carregarLeadsDashboard({
+  filters = {},
+  page = 1,
+  pageSize = 20
+} = {}) {
   const empresaId = await resolveEmpresaId();
   if (!hasEmpresaId(empresaId)) {
     warnMissingEmpresaId();
-    return { data: [], error: null };
+    return { data: [], count: 0, error: null };
   }
 
-  const { data, error } = await fetchDashboardLeads(empresaId);
+  const { data, count, error } = await fetchDashboardLeads(empresaId, {
+    filters,
+    page,
+    pageSize
+  });
 
-  if (error) return { data: [], error };
-  return { data: data || [], error: null };
+  if (error) return { data: [], count: 0, error };
+  return { data: data || [], count: typeof count === "number" ? count : 0, error: null };
 }
 
 export async function alterarTipoLead(leadId, novoTipo, user) {
@@ -183,24 +196,26 @@ export async function salvarObservacaoLead(leadId, observacoes, user) {
       return { error: buildMissingEmpresaError() };
     }
 
-    await carregarLeadAutorizada(leadId, empresaId, user, canManageLead);
+    const leadAtual = await carregarLeadAutorizada(leadId, empresaId, user, canManageLead);
+    const observacoesCompletas = [leadAtual.observacoes, observacoes].filter(Boolean).join("\n\n");
 
     const contexto = criarContextoAuditoriaLeads({
       user,
       leadId,
       eventType: "update",
-      action: "editar_lead",
+      action: "adicionar_observacao_lead",
       details: {
-        mutation: "notes_update"
+        mutation: "observation_added",
+        observacao: observacoes
       }
     });
 
     const result = await auditMutation("update", () => executarMutacaoComErro(() => updateLeadById(leadId, {
-      observacoes,
+      observacoes: observacoesCompletas,
       updated_at: new Date().toISOString()
     }, empresaId)), contexto);
 
-    return { error: null, data: result?.data || null };
+    return { error: null, data: result?.data || null, observacoes: observacoesCompletas };
   } catch (error) {
     return { error };
   }
@@ -253,6 +268,9 @@ export async function carregarFichaLead(leadId, user = null) {
       tipo: data.tipo || "morno",
       origem: data.origem || "",
       observacoes: removeRadarLeadMetadataFromObservation(data.observacoes),
+      imovel_interesse: data.imovel_interesse || "",
+      referencia_imovel: data.referencia_imovel || "",
+      tipo_cliente: data.tipo_cliente || "",
       status: data.status || "novo",
       agente_id: data.agente_id || "",
       data_visita: data.data_visita || "",
@@ -302,15 +320,39 @@ export async function verificarLeadExistente(telefone) {
 export async function salvarLeadFluxo({
   nome,
   telefone,
+  telefone_nao_disponivel = false,
   tipo,
   origem,
   observacao,
+  imovel_interesse = "",
+  referencia_imovel = "",
+  tipo_cliente = "",
+  status = "novo",
+  data_visita = "",
+  hora_visita = "",
+  local_visita = "",
+  status_visita = "",
+  lembrete_ativo = false,
+  data_lembrete = "",
+  hora_lembrete = "",
+  lembrete_opcao = "0",
   user,
   agente_id = undefined,
   auditDetails = {}
 }) {
   const telefoneNormalizado = normalizarTelefone(telefone);
-  const hasPhone = Boolean(telefoneNormalizado);
+  const telefoneNaoDisponivel = telefone_nao_disponivel === true;
+  const hasPhone = !telefoneNaoDisponivel && Boolean(telefoneNormalizado);
+  const dataLembrete = lembrete_ativo ? calcularDataLembrete(lembrete_opcao, data_lembrete) : null;
+  const tipoClienteNormalizado = ["comprador", "vendedor"].includes(tipo_cliente) ? tipo_cliente : null;
+
+  if (tipo_cliente && !tipoClienteNormalizado) {
+    return { error: { message: "Tipo de cliente inválido." } };
+  }
+
+  if (lembrete_ativo && (!dataLembrete || !hora_lembrete)) {
+    return { error: { message: "Escolha a data e a hora do lembrete." } };
+  }
 
   if (hasPhone && !validarTelefone(telefoneNormalizado)) {
     return {
@@ -337,17 +379,18 @@ export async function salvarLeadFluxo({
   const payload = {
     nome,
     telefone: hasPhone ? telefoneNormalizado : null,
-    telefone_nao_disponivel: false,
+    telefone_nao_disponivel: telefoneNaoDisponivel,
     tipo,
     origem,
     observacoes: observacao,
-    status: "novo",
+    status,
     agente_id: agente_id === undefined ? contrato.responsavelId : agente_id,
     empresa_id: empresaId,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   };
 
+  let createdLeadId = null;
   try {
     const { data, error } = await supabase.rpc(
       "create_lead_with_initial_assignment",
@@ -365,7 +408,10 @@ export async function salvarLeadFluxo({
           payload: {
             tipo,
             origem,
-            agente_id: payload.agente_id
+            agente_id: payload.agente_id,
+            imovel_interesse: imovel_interesse || null,
+            referencia_imovel: referencia_imovel || null,
+            tipo_cliente: tipoClienteNormalizado
           },
           ...auditDetails
         }
@@ -403,6 +449,44 @@ export async function salvarLeadFluxo({
     if (!leadId) {
       return { error: new Error("Não foi possível obter o ID da Lead criada.") };
     }
+    createdLeadId = leadId;
+
+    if (status === "agendamento" && (data_visita || hora_visita || local_visita || status_visita)) {
+      const visitaPayload = {
+        data_visita: data_visita || null,
+        hora_visita: hora_visita || null,
+        local_visita: local_visita || null,
+        status_visita: status_visita || null,
+        updated_at: new Date().toISOString()
+      };
+      const contextoVisita = criarContextoAuditoriaLeads({
+        user,
+        leadId,
+        eventType: "update",
+        action: "registar_dados_visita_lead",
+        details: {
+          mutation: "lead_visit_create",
+          after: visitaPayload
+        }
+      });
+      await auditMutation(
+        "update",
+        () => executarMutacaoComErro(() => updateLeadById(leadId, visitaPayload, empresaId)),
+        contextoVisita
+      );
+    }
+
+    if (lembrete_ativo) {
+      const resultadoLembrete = await criarLeadLembrete({
+        leadId,
+        user,
+        dataLembrete,
+        horaLembrete: hora_lembrete
+      });
+      if (resultadoLembrete?.error) {
+        return { error: resultadoLembrete.error, id: leadId };
+      }
+    }
 
     if (data.alert_id && data.responsavel_id) {
       await enviarNotificacaoLeadAtribuida({
@@ -414,11 +498,170 @@ export async function salvarLeadFluxo({
 
     return { error: null, duplicateLead: null, id: leadId };
   } catch (error) {
-    return { error };
+    return { error, id: createdLeadId };
   }
 }
 
+function formatarDescricaoHistoricoLead(item, nomeResponsavel) {
+  const metadata = item?.metadata && typeof item.metadata === "object" ? item.metadata : {};
+  const action = metadata.action || item.event_type || "";
+  const details = metadata.details && typeof metadata.details === "object"
+    ? metadata.details
+    : metadata;
+  const before = details.before && typeof details.before === "object" ? details.before : {};
+  const after = details.after && typeof details.after === "object" ? details.after : {};
+
+  if (action === "criar_lead") {
+    const dados = metadata.auditDetails?.dados_cadastro || metadata.payload || {};
+    const detalhes = [
+      dados.nome && `Nome: ${dados.nome}`,
+      dados.telefone && `Telefone: ${dados.telefone}`,
+      dados.tipo && `Tipo: ${dados.tipo}`,
+      dados.origem && `Origem: ${dados.origem}`,
+      dados.status && `Estado: ${getLeadStatusLabel(dados.status)}`,
+      dados.agente_id && `Responsável: ${nomeResponsavel(dados.agente_id)}`,
+      dados.imovel_interesse && `Imóvel de interesse: ${dados.imovel_interesse}`,
+      dados.referencia_imovel && `Referência do Imóvel: ${dados.referencia_imovel}`
+    ].filter(Boolean);
+    return ["Lead criada", ...detalhes].join(" · ");
+  }
+  if (action === "adicionar_observacao_lead") {
+    const observacao = details.observacao || metadata.observacao || metadata.observacoes;
+    return observacao
+      ? `Observação: ${String(observacao).trim()}`
+      : "Observação adicionada";
+  }
+  if (action === "registar_dados_visita_lead") {
+    return `Dados da visita registados: ${[after.data_visita, after.hora_visita, after.local_visita, after.status_visita].filter(Boolean).join(" · ")}`;
+  }
+  if (action === "importar_lead_radar" || metadata.importProviderLeadId) return "Lead importada via Radar";
+  if (action === "transferir_responsavel_lead") {
+    return `Responsável alterado: ${nomeResponsavel(metadata.responsavelAnterior)} → ${nomeResponsavel(metadata.novoResponsavel)}`;
+  }
+  if (action === "alterar_tipo_lead") return `Tipo alterado: ${before.tipo || "-"} → ${after.tipo || "-"}`;
+
+  if (["criar_lembrete", "alterar_lembrete", "concluir_lembrete", "concluir_lembrete_lead", "cancelar_lembrete"].includes(action)) {
+    const nomeAcao = {
+      criar_lembrete: "Lembrete criado",
+      alterar_lembrete: "Lembrete alterado",
+      concluir_lembrete: "Lembrete concluído",
+      concluir_lembrete_lead: "Lembrete concluído",
+      cancelar_lembrete: "Lembrete cancelado"
+    }[action];
+    const dados = action === "concluir_lembrete" || action === "concluir_lembrete_lead" || action === "cancelar_lembrete"
+      ? { ...before, ...after }
+      : after;
+    const data = dados.data_lembrete?.split("-").reverse().join("/");
+    const detalhes = [
+      dados.descricao && `Descrição: ${dados.descricao}`,
+      data && `Data prevista: ${data}${dados.hora_lembrete ? ` às ${String(dados.hora_lembrete).slice(0, 5)}` : ""}`,
+      dados.tipo && `Tipo: ${dados.tipo}`,
+      dados.criado_por && `Responsável: ${nomeResponsavel(dados.criado_por)}`,
+      dados.estado && `Estado: ${dados.estado}`
+    ].filter(Boolean);
+    if (action === "alterar_lembrete" && (before.data_lembrete !== after.data_lembrete || before.hora_lembrete !== after.hora_lembrete)) {
+      const dataAnterior = before.data_lembrete?.split("-").reverse().join("/");
+      if (dataAnterior) detalhes.push(`Data anterior: ${dataAnterior}${before.hora_lembrete ? ` às ${String(before.hora_lembrete).slice(0, 5)}` : ""}`);
+    }
+    return [nomeAcao, ...detalhes].join(" · ");
+  }
+
+  if (action === "editar_lead") {
+    if (details.mutation === "notes_update") {
+      const observacoes = after.observacoes;
+      return observacoes
+        ? `Acompanhamento: ${String(observacoes).trim()}`
+        : "Observações/Acompanhamento atualizado";
+    }
+
+    const alteracoes = [];
+    if (before.status !== after.status) alteracoes.push(`Estado alterado: ${getLeadStatusLabel(before.status)} → ${getLeadStatusLabel(after.status)}`);
+    if (before.nome !== after.nome) alteracoes.push(`Nome: ${before.nome || "-"} → ${after.nome || "-"}`);
+    if (before.telefone !== after.telefone) alteracoes.push(`Telefone: ${before.telefone || "-"} → ${after.telefone || "-"}`);
+    if (before.telefone_nao_disponivel !== after.telefone_nao_disponivel) alteracoes.push("Disponibilidade do telefone alterada");
+    if (before.tipo !== after.tipo) alteracoes.push(`Tipo: ${before.tipo || "-"} → ${after.tipo || "-"}`);
+    if (before.tipo_cliente !== after.tipo_cliente) {
+      const labelTipoCliente = (value) => value === "comprador" ? "Cliente Comprador" : value === "vendedor" ? "Cliente Vendedor" : "Sem classificação";
+      alteracoes.push(`Tipo de cliente: ${labelTipoCliente(before.tipo_cliente)} → ${labelTipoCliente(after.tipo_cliente)}`);
+    }
+    if (before.origem !== after.origem) alteracoes.push(`Origem: ${before.origem || "-"} → ${after.origem || "-"}`);
+    if (before.observacoes !== after.observacoes) {
+      alteracoes.push(after.observacoes
+        ? `Acompanhamento: ${String(after.observacoes).trim()}`
+        : "Acompanhamento removido");
+    }
+    for (const [campo, label] of [["data_visita", "Data da visita"], ["hora_visita", "Hora da visita"], ["local_visita", "Local da visita"], ["status_visita", "Estado da visita"]]) {
+      if (before[campo] !== after[campo]) alteracoes.push(`${label}: ${before[campo] || "-"} → ${after[campo] || "-"}`);
+    }
+    if (alteracoes.length) return alteracoes.join(" · ");
+  }
+
+  if (action) return action.replaceAll("_", " ");
+  return "Ação sobre a Lead";
+}
+
+export async function carregarHistoricoLead({ leadId, user }) {
+  const empresaId = await resolveEmpresaId(user);
+  if (!hasEmpresaId(empresaId)) {
+    return { data: [], error: buildMissingEmpresaError() };
+  }
+
+  const [logsResult, usuariosResult] = await Promise.all([
+    fetchLeadAuditHistory(leadId, empresaId),
+    fetchAuditActorProfiles(empresaId)
+  ]);
+
+  if (logsResult.error) return { data: [], error: logsResult.error };
+  if (usuariosResult.error) return { data: [], error: usuariosResult.error };
+
+  const usuarios = usuariosResult.data || [];
+  const contrato = resolverContratoIdentidade(user);
+  const usuarioAtualNome = obterNomeUtilizadorAtual(user);
+  const normalizedLeadId = String(leadId || "");
+  const nomeResponsavel = (id) => {
+    if (!id) return "Sem responsável";
+    const usuario = usuarios.find((item) => String(item.id) === String(id) || String(item.auth_user_id) === String(id));
+    return usuario ? formatarNomeApresentacao([usuario.nome, usuario.apelido].filter(Boolean).join(" ") || usuario.email || "") : "Utilizador não identificado";
+  };
+
+  const rows = (logsResult.data || [])
+    .filter((item) => {
+      const metadata = item.metadata && typeof item.metadata === "object" ? item.metadata : {};
+      const leadMetadataId = metadata.leadId || metadata.payload?.leadId || null;
+      return item.status !== "error" && metadata.action !== "lead.alert.created" &&
+        (String(item.entidade_id || "") === normalizedLeadId || String(leadMetadataId || "") === normalizedLeadId);
+    })
+    .map((item) => {
+      const actorId = String(item.user_id || "");
+      const actor = usuarios.find((usuario) =>
+        String(usuario.id) === actorId ||
+        String(usuario.auth_user_id) === actorId
+      );
+
+      let responsavel = "Utilizador não identificado";
+      if (actor) {
+        const nomeCompleto = [actor.nome, actor.apelido].filter(Boolean).join(" ").trim();
+        responsavel = formatarNomeApresentacao(nomeCompleto || actor.email || "");
+      } else if (contrato.idsRelacionados.includes(actorId)) {
+        responsavel = formatarNomeApresentacao(usuarioAtualNome);
+      } else if (!actorId) {
+        responsavel = "Sistema";
+      }
+
+      return {
+        id: item.id,
+        created_at: item.created_at,
+        descricao: formatarDescricaoHistoricoLead(item, nomeResponsavel),
+        responsavel
+      };
+    })
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+
+  return { data: rows, error: null };
+}
+
 export function prepararAtualizacaoLead({ form, telefoneNormalizado, telefoneNaoDisponivel, observacoesExistentes }) {
+  const tipoCliente = ["comprador", "vendedor"].includes(form.tipo_cliente) ? form.tipo_cliente : null;
   return {
     nome: form.nome,
     telefone: telefoneNormalizado,
@@ -427,6 +670,7 @@ export function prepararAtualizacaoLead({ form, telefoneNormalizado, telefoneNao
     origem: form.origem,
     observacoes: mergeRadarLeadMetadataIntoObservation(form.observacoes, observacoesExistentes),
     status: form.status,
+    tipo_cliente: tipoCliente,
     data_visita: form.status === "agendamento" ? (form.data_visita || null) : null,
     hora_visita: form.status === "agendamento" ? (form.hora_visita || null) : null,
     local_visita: form.status === "agendamento" ? (form.local_visita || null) : null,
@@ -435,7 +679,7 @@ export function prepararAtualizacaoLead({ form, telefoneNormalizado, telefoneNao
   };
 }
 
-export async function salvarFichaLead({ leadId, form, user }) {
+export async function salvarFichaLead({ leadId, form, user, atualizarCadastro = true, preservarObservacoes = false }) {
   const telefoneNaoDisponivel = form?.telefone_nao_disponivel === true;
   const telefoneNormalizado = telefoneNaoDisponivel ? null : normalizarTelefone(form.telefone);
   const empresaId = await resolveEmpresaId(user);
@@ -494,6 +738,7 @@ export async function salvarFichaLead({ leadId, form, user }) {
     telefoneNaoDisponivel,
     observacoesExistentes: leadAtual?.observacoes
   });
+  if (preservarObservacoes) delete updatePayload.observacoes;
 
   try {
     const contexto = criarContextoAuditoriaLeads({
@@ -507,6 +752,7 @@ export async function salvarFichaLead({ leadId, form, user }) {
         before: {
           status: leadAtual?.status || null,
           tipo: leadAtual?.tipo || null,
+          tipo_cliente: leadAtual?.tipo_cliente || null,
           nome: leadAtual?.nome || null,
           telefone: leadAtual?.telefone || null,
           telefone_nao_disponivel: Boolean(leadAtual?.telefone_nao_disponivel),
@@ -521,11 +767,12 @@ export async function salvarFichaLead({ leadId, form, user }) {
         after: {
           status: form.status || null,
           tipo: form.tipo || null,
+          tipo_cliente: ["comprador", "vendedor"].includes(form.tipo_cliente) ? form.tipo_cliente : null,
           nome: form.nome || null,
           telefone: telefoneNormalizado || null,
           telefone_nao_disponivel: telefoneNaoDisponivel,
           origem: form.origem || null,
-          observacoes: form.observacoes || null,
+          observacoes: preservarObservacoes ? (leadAtual?.observacoes || null) : (form.observacoes || null),
           agente_id: leadAtual?.agente_id || null,
           data_visita: updatePayload.data_visita,
           hora_visita: updatePayload.hora_visita,
@@ -535,10 +782,12 @@ export async function salvarFichaLead({ leadId, form, user }) {
       }
     });
 
-    await auditMutation("update", () => executarMutacaoComErro(() => updateLeadById(leadId, updatePayload, empresaId)), contexto);
+    if (atualizarCadastro) {
+      await auditMutation("update", () => executarMutacaoComErro(() => updateLeadById(leadId, updatePayload, empresaId)), contexto);
+    }
 
     if (form.lembrete_ativo) {
-      if (lembreteAtivoAtual) {
+      if (lembreteAtivoAtual && (lembreteAtivoAtual.data_lembrete !== dataLembrete || String(lembreteAtivoAtual.hora_lembrete || "").slice(0, 5) !== String(form.hora_lembrete || "").slice(0, 5))) {
         const resultadoLembrete = await alterarLeadLembrete({
           lembreteId: lembreteAtivoAtual.id,
           user,
@@ -546,7 +795,7 @@ export async function salvarFichaLead({ leadId, form, user }) {
           horaLembrete: form.hora_lembrete
         });
         if (resultadoLembrete?.error) throw resultadoLembrete.error;
-      } else {
+      } else if (!lembreteAtivoAtual) {
         const resultadoLembrete = await criarLeadLembrete({
           leadId,
           user,
@@ -556,10 +805,11 @@ export async function salvarFichaLead({ leadId, form, user }) {
         if (resultadoLembrete?.error) throw resultadoLembrete.error;
       }
     } else if (lembreteAtivoAtual) {
-      await concluirLeadLembrete({
+      const resultadoLembrete = await concluirLeadLembrete({
         lembreteId: lembreteAtivoAtual.id,
         user
       });
+      if (resultadoLembrete?.error) throw resultadoLembrete.error;
     }
   } catch (error) {
     return { error };

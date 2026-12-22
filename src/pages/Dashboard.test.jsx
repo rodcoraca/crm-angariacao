@@ -44,8 +44,8 @@ jest.mock("../components/ui/feedbackBus", () => ({
 
 jest.mock("../components/ui/Table", () => ({
   __esModule: true,
-  default: ({ columns = [], rows = [] }) => (
-    <table>
+  default: ({ columns = [], rows = [], compact = false }) => (
+    <table data-compact={compact ? "true" : "false"}>
       <thead>
         <tr>
           {columns.map((column) => (
@@ -182,7 +182,12 @@ describe("Dashboard", () => {
       refetchLeads: jest.fn(),
       getInteractiveCellProps: () => ({}),
       nomeAgente: (agenteId) => (agenteId === "agent-1" ? "Agente 1" : "Agente 2"),
-      formatarData: (value) => (value ? "10/01/2025" : "—")
+      formatarData: (value) => (value ? "10/01/2025" : "—"),
+      page: 1,
+      total: 2,
+      totalPages: 1,
+      isLoading: false,
+      setPage: jest.fn()
     });
   });
 
@@ -192,5 +197,42 @@ describe("Dashboard", () => {
     expect(screen.getByText("Origem")).toBeInTheDocument();
     expect(screen.getByText("OLX")).toBeInTheDocument();
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("mostra o total e os controlos de paginação", () => {
+    mockUseDashboardLeads.mockReturnValue({
+      filtroTipo: "",
+      filtroStatus: "",
+      filtroUtilizador: "",
+      busca: "",
+      leadSelecionado: null,
+      dados: [],
+      opcoesUtilizador: [],
+      setFiltroTipo: jest.fn(),
+      setFiltroStatus: jest.fn(),
+      setFiltroUtilizador: jest.fn(),
+      setBusca: jest.fn(),
+      setLeadSelecionado: jest.fn(),
+      exportarCSV: jest.fn(),
+      refetchLeads: jest.fn(),
+      getInteractiveCellProps: () => ({}),
+      nomeAgente: () => "Agente",
+      formatarData: () => "—",
+      page: 1,
+      total: 41,
+      totalPages: 3,
+      isLoading: false,
+      setPage: jest.fn()
+    });
+
+    render(<Dashboard user={{ id: "user-1" }} onAbrirLead={jest.fn()} />);
+
+    expect(screen.getByText("41 registos")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Anterior/ })).toBeInTheDocument();
+  });
+
+  it("renderiza a tabela de Leads em modo compacto", () => {
+    render(<Dashboard user={{ id: "user-1" }} onAbrirLead={jest.fn()} />);
+    expect(screen.getByRole("table")).toHaveAttribute("data-compact", "true");
   });
 });

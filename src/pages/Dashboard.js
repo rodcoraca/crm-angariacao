@@ -18,6 +18,7 @@ import { transferirLeadsEmLote } from "../modules/leads/services/leadsService";
 import { createDashboardStyles } from "./dashboardStyles";
 import { LEAD_STATUSES, getLeadStatusLabel, getLeadStatusVariant } from "../modules/leads/statusCatalog";
 import { isAllFilteredLeadsSelected, toggleLeadSelection } from "../modules/leads/utils/dashboardState";
+import PaginationControls from "../components/ui/PaginationControls";
 
 export default function Dashboard({ onAbrirLead, user }) {
   const theme = useTheme();
@@ -40,7 +41,12 @@ export default function Dashboard({ onAbrirLead, user }) {
     refetchLeads,
     getInteractiveCellProps,
     nomeAgente,
-    formatarData
+    formatarData,
+    page,
+    total,
+    totalPages,
+    isLoading,
+    setPage
   } = useDashboardLeads({ onAbrirLead, theme, user });
 
   const [leadIdsSelecionadas, setLeadIdsSelecionadas] = useState([]);
@@ -104,7 +110,6 @@ export default function Dashboard({ onAbrirLead, user }) {
     }
   }, [bulkAgenteId, leadIdsSelecionadas, limparSelecao, refetchLeads, user]);
 
-  const isLoading = false;
   const emptyStateMessage = useMemo(() => (
     <EmptyState
       title="Sem leads para mostrar"
@@ -344,8 +349,23 @@ export default function Dashboard({ onAbrirLead, user }) {
           {isLoading ? (
             <Loading label="A carregar leads..." />
           ) : (
-            <Table columns={tableColumns} rows={dados} emptyMessage={emptyStateMessage} />
+            <Table compact columns={tableColumns} rows={dados} emptyMessage={emptyStateMessage} />
           )}
+        </div>
+      </Section>
+
+      <Section>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: theme.spacing.sm, flexWrap: "wrap" }}>
+          <span style={{ color: theme.colors.muted, fontSize: "0.85rem" }}>
+            {total} registo{total === 1 ? "" : "s"}
+          </span>
+          <PaginationControls
+            currentPage={page}
+            totalPages={totalPages}
+            onPageChange={setPage}
+            disabled={isLoading}
+            loading={isLoading}
+          />
         </div>
       </Section>
 

@@ -6,6 +6,7 @@ export const PROTECTED_VIEW_RULES = {
   radar: { permission: "radar.view" },
   radar_imovirtual: { permission: "radar.view" },
   fluxo: { permission: "crm.view" },
+  cadastro: { permission: "crm.create" },
   dashboard: { permission: "dashboard.view" },
   quente: { permission: "leads.hot.view" },
   morno: { permission: "leads.warm.view" },

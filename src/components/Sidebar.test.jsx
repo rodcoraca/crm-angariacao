@@ -3,6 +3,48 @@ import "@testing-library/jest-dom";
 import { ThemeProvider } from "../theme/ThemeContext";
 import Sidebar from "./Sidebar";
 
+describe("Sidebar - Cadastro de Leads", () => {
+  it("apresenta Cadastro acima de Todos e navega para a vista", () => {
+    const setView = jest.fn();
+    render(
+      <ThemeProvider>
+        <Sidebar
+          initialActiveView="cadastro"
+          setView={setView}
+          logout={jest.fn()}
+          collapsed={false}
+          onToggle={jest.fn()}
+          perfil={{ permissoes: { "crm.create": true, "dashboard.view": true } }}
+        />
+      </ThemeProvider>
+    );
+
+    const cadastro = screen.getByRole("button", { name: "Cadastro" });
+    const todos = screen.getByRole("button", { name: "Todos" });
+    expect(cadastro.compareDocumentPosition(todos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(cadastro);
+    expect(setView).toHaveBeenCalledWith("cadastro");
+  });
+
+  it("oculta Cadastro sem crm.create", () => {
+    render(
+      <ThemeProvider>
+        <Sidebar
+          initialActiveView="dashboard"
+          setView={jest.fn()}
+          logout={jest.fn()}
+          collapsed={false}
+          onToggle={jest.fn()}
+          perfil={{ permissoes: { "dashboard.view": true } }}
+        />
+      </ThemeProvider>
+    );
+
+    expect(screen.queryByRole("button", { name: "Cadastro" })).not.toBeInTheDocument();
+  });
+});
+
 function renderSidebar(initialActiveView = "estoque_np", permissions = { "inventory.view": true, "empreendimentos.view": true }) {
   return render(
     <ThemeProvider>
